@@ -1,0 +1,15 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+The stock time-slicer already preempts kernels within a fraction of a millisecond; it fails latency-critical tenants
+only because it shares the GPU with whatever best-effort work is queued. Berth's feed control keeps that queue short,
+deadline references extend feed control to serving engines, and a short slice bounds what a long kernel costs. On the \nPoints{} scenario points Berth attains
+higher SLO attainment than all \nBaselines{} baselines, with \thrRatioRange$\times$ the best-effort throughput
+of the four closest.
+
+\para{AI use.} Claude (Anthropic), used through Claude Code, contributed substantially to this work under the authors'
+direction: it wrote much of the shim, daemon and evaluation-suite code, the scripts that run the experiments and
+generate the figures, and drafts of the text, which the authors revised. The system's design decisions, the choice of
+baselines and scenarios, and the interpretation of the results are the authors'. All numbers were produced by the
+code described in \S\ref{sec:impl} on the authors' hardware; the authors verified them and accept full responsibility for the paper's
+contents.

@@ -1,0 +1,36 @@
+\section{Implementation}
+\label{sec:impl}
+
+Berth is a shim (\locShim{} lines of C++), a daemon (\texttt{berthd}, \locDaemon{} lines) and a patch to
+libsmctrl~\cite{libsmctrl}.
+
+\para{Seeing every launch.} cuBLAS, cuDNN and other libraries launch through private paths that a wrapper of
+\texttt{cudaLaunchKernel} misses. libsmctrl registers a callback in the CUDA driver's launch path; we extended it with
+a hook the driver calls synchronously for every kernel launch. In a latency-critical tenant the hook raises the in-flight flag and publishes
+$\mathit{need\_by}$ (after any tiered-feed hold); in a best-effort tenant it blocks the launching thread inside the
+driver while a condition holds, spinning when the queue drains within 0.2~ms and sleeping in 20-$\mu$s steps otherwise.
+
+\para{Request and step boundaries.} The shim interposes on \texttt{cudaDeviceSynchronize},
+\texttt{cudaStreamSynchronize} and \texttt{cudaEventSynchronize} (not on blocking copies). Request servers synchronize the device after
+each request (\texttt{torch.cuda.synchronize}); a device synchronization ends the request and resets $q$ and the kernel
+positions of every thread of the process at their next launch. A serving engine that never synchronizes the
+device, such as vLLM, which waits on events for its steps' output, ends a step at every event synchronization; stream
+synchronizations end nothing. An engine's shim publishes its average step time in its slot. The shim also hooks graph launches
+(\texttt{cudaGraphLaunch}, \texttt{cuGraphLaunch}) and treats a graph as one launch of its profiled duration in the
+gate, the budget and $\mathit{need\_by}$. BERT-large training under \texttt{torch.compile}
+launches two graphs per step (\cgKernFwd{} and \cgKernBwd{} kernels, \cgMsFwd{} and \cgMsBwd~ms). Next to it, the worst
+tenant of the 30\%-load BERT-large pair and of the 40\% mix attains \cgPairOff\% and \cgMixOff\% when the trainer's
+graphs are invisible to the gate and \cgPairOn\% and \cgMixOn\% when they are governed, against \cgPairPlain\% and
+\cgMixPlain\% beside the plain trainer. The cost is the \cgMsBwd-ms backward graph arriving as one piece of queued work,
+which the slice still cuts. On the GH200 (\S\ref{sec:eval-gpu2}) the tenants attain the same either way (the pair
+100\%, the mix 98.5\% with the graphs invisible and 98.2\% with them governed), and vLLM's full-graph
+decode still issues about 42 launches per step, so $\mathit{need\_by}$ stays current (100\% met either way).
+
+\para{Setting the slice.} The best-effort shim defines \texttt{ioctl()} and, for the RM control that sets its compute
+group's slice (\S\ref{sec:design-slice}), records the handles and overwrites the requested value; a watcher thread,
+sampling every millisecond, restores the driver's value while an engine is registered and no arrival-deadline request is in flight.
+
+\para{Registration and deployment.} The shim registers a named tenant with \texttt{berthd} at its first CUDA call;
+\texttt{berthd} keeps 16 shared-memory slots per GPU and frees an exited process's slot within 500~$\mu$s. An operator
+profiles a new best-effort job once (12~s here) and starts each tenant with \texttt{LD\_PRELOAD}, a name, a class and,
+if latency-critical, its SLO, solo service time and deadline reference. No setting needs privileges.

@@ -1,0 +1,169 @@
+\section{Design}
+\label{sec:design}
+
+\subsection{Setting and goals}
+
+\begin{figure}[!b]
+\centering
+\includegraphics[width=\columnwidth]{fig_overview.pdf}
+\caption{Berth on a shared GPU: a shim per tenant and \texttt{berthd}'s shared-memory table.
+Gray parts are untouched: applications, frameworks, CUDA libraries, the stock driver and the GPU. The mechanisms of
+\S\ref{sec:design-feed}--\ref{sec:design-slice}, in the order a launch meets them: \ding{182}~the in-flight flag and
+the grace period; \ding{183}~$\mathit{need\_by}$ from the declared step deadline and the observed step time;
+\ding{184}~the feed gate; \ding{185}~one queue budget $f$ per GPU; \ding{186}~the 500-$\mu$s best-effort slice, set
+through the driver's own control (the default while an engine is registered and no request is in flight). \ding{187}~The GPU's own time-slicer (\S\ref{sec:background}) does every
+preemption.}
+\label{fig:overview}
+\end{figure}
+
+\looseness=1 %
+A GPU is shared by \emph{latency-critical tenants}, which serve requests or run engine steps under an SLO, and
+\emph{best-effort tenants}, typically training jobs, each an unmodified process; one operator starts every tenant,
+as Orion states~\cite{orion} and TGS and REEF imply~\cite{tgs,reef}. Berth's goal is that every request or
+step completes about as fast as alone while best-effort tenants use the rest, without changing applications, frameworks, kernels or the
+driver, and without privileges.
+
+Berth keeps the time-slicer as the preemption mechanism and controls only what it sees, through a shim per tenant
+and a daemon, \texttt{berthd} (Figure~\ref{fig:overview}). Its principle: never leave a tenant's work queued on the GPU ahead
+of a request that has less slack than that tenant.
+
+\subsection{Feed control}
+\label{sec:design-feed}
+
+A best-effort tenant's shim holds a launch while either condition holds:
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item \emph{Request gate:} a latency-critical tenant needs the GPU.
+\item \emph{Queue bound:} more than \feedms of best-effort work, in predicted GPU time (\feedMs~ms,
+\S\ref{sec:design-calibration}), is queued.
+\end{enumerate}
+The shim tracks queued work as a FIFO queue: with $q$ the predicted completion of the work
+queued, a launch at time $t$ is held while $q > t + f$; once released, its kernel of predicted duration $d$ starts at
+$\max(t, q)$ and $q$ becomes $\max(t,q)+d$, so a kernel longer than $f$ is admitted whenever little is queued ahead. The queue is tracked per
+launching thread. The budget is per GPU, not per
+process (the \emph{shared budget}): $p$ best-effort processes, each with its own budget, could queue $pf$ ahead of a
+request, so each publishes $q$ in its
+shared-memory slot and holds a launch while $q$ plus the others' outstanding work exceeds $t+f$. With feed control
+(Figure~\ref{fig:mechanism}), a request finds at most \feedms of queued best-effort work and the running kernel, after
+which the best-effort context has nothing to run until the request no longer needs the GPU.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth,height=2.566in,keepaspectratio]{fig_episode.pdf}   %
+\caption{A feed-control episode (schematic): latency-critical tenants R, E and P (SLOs 15~ms $<$ 25-ms step target
+$<$ 33.3~ms) in the MPS context, best-effort jobs T and B in their own, and the GPU's context turns. \emph{Held}: no
+new best-effort launch (queued work may run); \emph{tier hold}: a looser-SLO tenant waits while a tighter one is in
+flight, until its guard expires; \emph{grace}: the flag stays up 0.5~ms after a request; \emph{slack closes}: feeding
+stops when it would delay the step past $\mathit{need\_by}$.}
+\label{fig:mechanism}
+\end{figure}
+
+\subsection{Deadline references}
+\label{sec:design-reference}
+
+When a latency-critical tenant needs the GPU depends on where its deadline starts, which each tenant declares beside
+its SLO as its \emph{deadline reference}: a request's arrival or the start of an iteration of its own loop.
+
+\para{Arrival deadlines.} A request server's SLO runs from each request's arrival, and the shim sees a request only
+from its first kernel launch, so its remaining slack cannot be known. Berth therefore holds the best-effort job for the whole request. Its shim sets the
+tenant's \emph{in-flight} flag at the first kernel launched after a synchronization and clears it when the process
+next synchronizes the device, which is how a framework waits for a request's result (\S\ref{sec:impl}); the gate holds while the flag is set and for
+a \emph{grace period} of 0.5~ms after it clears. Under load the next request is already
+queued and launches its first kernel within that period, so it finds no best-effort work newly queued ahead of it.
+
+\para{Per-iteration deadlines.} A continuous-batching serving engine decodes whenever it holds requests, so it is in a
+step almost all the time, and its per-token target runs from the start of each step. Holding the best-effort job for
+every step would starve it, but a step usually needs less than its target, and Berth spends the slack. At each launch the engine's shim publishes
+\[ \mathit{need\_by} = b + D - r - g, \]
+where $b$ is the step's start, $D$ the per-step deadline, $g$ a guard of 20\% of $D$ (at least 2~ms), and $r$ the
+step's remaining work: the engine's \emph{observed} step time (an exponentially weighted average, weight 0.2) times
+the fraction of the step's profiled work not yet launched, or the whole observed step time if the engine has no
+profile. The gate then follows a \emph{slack rule}: while an engine is in a step, a best-effort launch proceeds as long
+as $t + f + c < \mathit{need\_by}$, where $c$ allows 0.3~ms for a switch, and the queue bound still applies. The
+observed step time includes the slowdown that sharing causes, so the rule leaves more room when the GPU is idle and
+less when it is busy. When both kinds of tenant share a GPU, a
+request server's in-flight request holds the gate regardless of the engines' slack.
+
+\para{Best-effort arbitration.} When the gate admits, a best-effort job that has received more than $f$ of predicted
+GPU time beyond the least-served job waits; a job that has not launched for 50~ms (idle or exited) is left out of the
+comparison. The arbitration acts only while an iteration-deadline tenant is registered: then the slack rule, not the
+slice, decides which job runs, and one admitted launch gives a long-kernel job tens of milliseconds of GPU time, while a
+short-kernel job must pass the gate thousands of times for as much.
+
+\subsection{Tiered feed}
+\label{sec:design-tiered}
+
+Latency-critical tenants compete too: grouped under one MPS server (\S\ref{sec:design-layouts}), a ResNet-50
+request (15-ms SLO) arriving during a BERT-large request (130-ms SLO) runs slower than alone, though BERT-large has more
+than 100~ms of slack. The tiered feed applies the request gate among
+latency-critical tenants: a tenant's shim holds its launches while a tenant with a \emph{tighter} SLO has a request in
+progress. The hold lasts while $e + t_{\text{solo}} + g_t < D$, where $e$ is the time since the held tenant's current
+request released its first kernel (or, while that kernel is held, since the hold began), $t_{\text{solo}}$ the held
+tenant's service time alone, $D$ its SLO and $g_t$ a 2-ms guard; once the inequality fails, the tenant launches anyway.
+Later holds in the same request keep measuring $e$ from that first release, so all holds of one request share one guard. $t_{\text{solo}}$ is the declared solo time, not an
+observed one, so the hold a tenant allows does not grow with the slowdown that holding causes. A request that starts
+within the grace period of the previous one begins its own $e$ at its first release; the grace period applies only to
+the best-effort gate.
+
+\subsection{Per-tenant time slice from user space}
+\label{sec:design-slice}
+
+\looseness=1 %
+Feed control leaves at most $f$ of queued work, but a kernel already running can be long: a request that arrives during
+one of the GEMM job's matrix multiplications (\kMaxGemm~ms in its profile) shares the GPU with it, slice by slice, until
+the multiplication ends. The slice is a property of each time-slice group, and the CUDA driver sets the slice of each
+context's compute group to 2{,}048~$\mu$s through the resource manager (RM)
+control \texttt{NVA06C\_CTRL\_CMD\_SET\_TIMESLICE}, which the open kernel module's control table marks
+\texttt{NON\_PRIVILEGED}~\cite{nvopenrm}. Berth's shim, in the best-effort process only, intercepts the driver's own call and
+rewrites the value to 500~$\mu$s; latency-critical contexts keep the default. In a second run of the probe of
+\S\ref{sec:bg-timeslicer}, next to its \ghHogKernel-ms GEMMs, this takes a tiny kernel's p99 from \ghPingPnnDef{} to
+\ghPingPnnFive~ms. A 100-$\mu$s slice does worse than the default under feed control alone: queued best-effort work
+takes more turns, and in the grouped layout every switch preempts all latency-critical kernels at once
+(\S\ref{sec:eval-kernel}).
+
+\emph{The slice rule:} while an iteration-deadline engine is registered, the best-effort context runs at the driver's
+default slice, because the work the slack rule admits runs in turns inside the steps and a 500-$\mu$s slice would
+split it into more turns; while an arrival-deadline tenant has a request in flight, the slice returns to 500~$\mu$s,
+since that request cannot wait out a long turn.
+
+\subsection{The delay a request can see}
+\label{sec:design-bound}
+
+Let $W$ be the best-effort work on the GPU when a request launches its first kernel. The queue bound admitted the most
+recent best-effort launch only if at most $f$ was queued before it, so $W \le f + k_{\max}$, where $k_{\max}$ is the
+job's longest kernel, and the request gate admits nothing new until the request ends. Our training jobs' kernels are short:
+ResNet-50 training's longest kernel lasts \kMaxTrainResnet~ms; BERT-large training's median kernel, weighted by GPU
+time, lasts \kTwTrainBert~ms and its longest \kMaxTrainBert~ms; the GEMM job runs one \kMaxGemm-ms kernel per step. The
+best-effort context gets a turn when the request's own slice expires or its context goes idle while best-effort work
+remains, so with $n$ such turns of at most a slice $s$ each (counting a turn in progress when the request arrives)
+and a switch cost $c_s$ of about \tsSwitchCost~ms, the request finishes at most
+\[ \min(f+k_{\max},\, n\,s) + n\,c_s \]
+later than alone: beyond $n\,s$ the delay no longer grows with the kernel length. For an engine step, the slack rule
+admits best-effort work only while $t + f + c < \mathit{need\_by}$, so the step is delayed by at most
+$\min(f+k_{\max}, n\,s_d) + n\,c_s$ with the driver's default slice $s_d$ (2,048~$\mu$s), and meets its target while that delay fits in the guard and the observed step time predicts the
+step.
+
+\looseness=1 %
+The bound rests on four assumptions: (1)~the profile predicts the kernels and $q$ tracks their completion: a kernel
+unknown to the profile adds nothing to $q$, and a request that holds the GPU for longer than $W$ lets $q$ pass while that
+work still waits, so the next request can meet up to $2(f+k_{\max})$ until a synchronization resets $q$; (2)~$f$ is
+shared by the best-effort processes but tracked per launching thread within a process, so $m$ threads of one process put
+up to $m(f+k_{\max})$ in flight; (3)~requests are separated by synchronizations, and one starting after the grace
+period meets a fresh $W$; and (4)~only best-effort work competes with the request: work of other latency-critical
+tenants is ordered by the tiered feed, whose guard gives no bound.
+
+\subsection{Two layouts}
+\label{sec:design-layouts}
+
+Feed control needs the best-effort job in its own context. In the \emph{separate} layout every tenant is its own
+context, and latency-critical tenants time-slice too; in the \emph{grouped} layout, which Berth uses,
+they are clients of one MPS server, ordered by the tiered feed and sharing a fault domain~\cite{tgs}, and the
+time-slicer acts between that context and the best-effort one.
+
+\subsection{Calibration}
+\label{sec:design-calibration}
+
+Berth predicts a best-effort kernel's duration from its position in the iteration, counted per launching thread
+from the last device synchronization: a new job runs alone for about 12~s with the shim recording each position's
+median duration through CUPTI, CUDA's profiling interface; a position missing from the profile predicts zero. Engines
+run without a profile. $f$ trades best-effort
+throughput against $W$; we use \feedMs~ms.

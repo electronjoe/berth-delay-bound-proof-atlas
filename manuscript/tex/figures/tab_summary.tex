@@ -1,0 +1,11 @@
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrrrrrrrr@{}}
+\toprule
+ & \begin{tabular}[b]{@{}c@{}}Alone\end{tabular} & \begin{tabular}[b]{@{}c@{}}\textbf{Berth}\end{tabular} & \begin{tabular}[b]{@{}c@{}}Time-\\slicing\end{tabular} & \begin{tabular}[b]{@{}c@{}}MPS\end{tabular} & \begin{tabular}[b]{@{}c@{}}MPS\\priority\end{tabular} & \begin{tabular}[b]{@{}c@{}}MPS\\limits\end{tabular} & \begin{tabular}[b]{@{}c@{}}MPS static\\partitions\end{tabular} & \begin{tabular}[b]{@{}c@{}}TPC quotas\\(LithOS-like)\end{tabular} & \begin{tabular}[b]{@{}c@{}}DySM-\\style\end{tabular} & \begin{tabular}[b]{@{}c@{}}XSched\end{tabular} & \begin{tabular}[b]{@{}c@{}}Multi-\\stream\end{tabular} & \begin{tabular}[b]{@{}c@{}}TGS\end{tabular} & \begin{tabular}[b]{@{}c@{}}MIG\end{tabular} & \begin{tabular}[b]{@{}c@{}}Tally\end{tabular} & \begin{tabular}[b]{@{}c@{}}Orion\end{tabular} \\
+\midrule
+SLO attainment, mean (\%) & 97.9 & 95.8 & 48.9 & 3.8 & 24.3 & 86.9 & 87.1 & 85.5 & 29.1 & 71.3 & 24.5 & 84.9 & 88.4 & 24.5 & 52.8 \\
+Worst tenant, mean (\%) & 97.5 & 94.1 & 38.4 & 2.3 & 11.8 & 79.7 & 79.1 & 78.4 & 14.9 & 64.4 & 11.5 & 81.5 & 80.3 & 10.2 & 39.7 \\
+Points within 5 pp of Alone & -- & 24 & 2 & 0 & 0 & 18 & 17 & 17 & 1 & 8 & 0 & 16 & 16 & 1 & 13 \\
+Points it cannot run & -- & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 4 & 0 & 2 & 0 & 0 & 3 \\
+Best-effort job (\% of alone) & 100 & 48 & 51 & 84 & 72 & 16 & 17 & 18 & 76 & 42 & 72 & 9 & 14 & 21 & 58 \\
+\bottomrule
+\end{tabular*}

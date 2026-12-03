@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "claims": {
+    "claim:work-in-flight": {
+      "reference": "Section 3.6 (Work-in-Flight Bound)",
+      "page": 5,
+      "headline": true,
+      "summary": "When a latency-critical request launches its first kernel, feed control ensures at most $f + k_{\\max}$ of best-effort work is queued or running on the GPU, and the request gate blocks new launches until the request finishes.",
+      "sketch": "Under feed control (\u00a73.2), a best-effort launch of duration $d \\le k_{\\max}$ at time $t$ is admitted only when the predicted queued work satisfies $q \\le t + f$ (including sibling processes' outstanding work under the shared budget). After admission, $q$ advances to $\\max(t, q) + d \\le t + f + k_{\\max}$, preserving the invariant $W \\le f + k_{\\max}$ at every arrival time. Once the request launches, the request gate blocks all further best-effort launches until synchronization."
+    },
+    "claim:request-delay": {
+      "reference": "Section 3.6 (Request Delay Bound)",
+      "page": 5,
+      "headline": true,
+      "summary": "With $n$ best-effort GPU context turns of slice at most $s$ and context-switch cost $c_s$, a latency-critical request finishes at most $\\min(f + k_{\\max}, n s) + n c_s$ later than when running alone.",
+      "sketch": "By the work-in-flight bound, at most $W \\le f + k_{\\max}$ of best-effort work is on the GPU when the request begins, and the request gate admits nothing new during the request. Across $n$ best-effort turns of at most $s$ each, the best-effort context executes at most both $W \\le f + k_{\\max}$ and $n s$ of GPU work, so at most $\\min(f + k_{\\max}, n s)$. Adding at most $c_s$ switch overhead per turn yields total delay $\\le \\min(f + k_{\\max}, n s) + n c_s$, which saturates at $n(s + c_s)$ once $f + k_{\\max} \\ge n s$."
+    },
+    "claim:engine-step-delay": {
+      "reference": "Section 3.6 (Engine-Step Slack-Rule Bound)",
+      "page": 6,
+      "headline": true,
+      "summary": "Under the slack rule $t + f + c < \\mathit{need\\_by}$ with default slice $s_d$, once slack closes the step suffers at most $\\min(f + k_{\\max}, n s_d) + n c_s$ of best-effort delay and meets its step deadline $b + D$ whenever that delay fits within the guard $g$ and observed step time predicts remaining work.",
+      "sketch": "While $t + f + c < \\mathit{need\\_by} = b + D - r - g$, feed control still enforces the queue bound $W \\le f + k_{\\max}$; once slack closes, no further best-effort work is admitted for the remainder of the step. Applying the turn-bounded delay argument with the driver's default slice $s_d$ bounds post-close delay by $\\min(f + k_{\\max}, n s_d) + n c_s$. When this delay is at most $g$ and actual remaining work does not exceed $r$, completion time is at most $\\mathit{need\\_by} + r + g = b + D$."
+    },
+    "claim:stale-q-bound": {
+      "reference": "Section 3.6 (Assumption 1: Stale-$q$ Overrun Bound)",
+      "page": 6,
+      "headline": false,
+      "summary": "If a request holds the GPU for longer than the queued best-effort work $W$ so that the predicted completion timestamp $q$ passes while $W$ still waits, the following request can encounter up to $2(f + k_{\\max})$ of best-effort work before a synchronization resets $q$.",
+      "sketch": "Before the first request, at most $W_1 \\le f + k_{\\max}$ best-effort work sits on the GPU. While the first request holds the GPU past $q$, the unexecuted work $W_{\\text{rem}} \\le W_1$ remains on the GPU even though the tracker sees $q \\le t$ (zero predicted backlog). After the gate reopens, feed control admits at most $W_{\\text{new}} \\le f + k_{\\max}$ of fresh work before the next request arrives, yielding $W_{\\text{rem}} + W_{\\text{new}} \\le 2(f + k_{\\max})$."
+    },
+    "claim:multithread-bound": {
+      "reference": "Section 3.6 (Assumption 2: Multi-Thread Work Bound)",
+      "page": 6,
+      "headline": false,
+      "summary": "Because the queue budget $f$ is tracked per launching thread within a best-effort process, $m$ launching threads in one process can place up to $m(f + k_{\\max})$ of best-effort work in flight.",
+      "sketch": "Each of the $m$ launching threads independently maintains a FIFO tracker enforcing the single-thread queue bound $W_i \\le f + k_{\\max}$ on its own launched kernels. Summing these $m$ independent bounds yields total in-flight work $\\sum_{i=1}^m W_i \\le m(f + k_{\\max})$."
+    }
+  },
+  "dependencies": [
+    {
+      "claim": "claim:request-delay",
+      "prerequisite": "claim:work-in-flight",
+      "reason": "Total best-effort work executed across the n turns cannot exceed the initial work-in-flight bound W <= f + k_max when the request gate blocks new launches."
+    },
+    {
+      "claim": "claim:engine-step-delay",
+      "prerequisite": "claim:work-in-flight",
+      "reason": "After slack closes (t + f + c >= need_by), remaining best-effort work is bounded by W <= f + k_max."
+    },
+    {
+      "claim": "claim:stale-q-bound",
+      "prerequisite": "claim:work-in-flight",
+      "reason": "Both the stalled work W_1 from the prior cycle and the newly admitted work W_new after q lapses satisfy the queue bound f + k_max."
+    },
+    {
+      "claim": "claim:multithread-bound",
+      "prerequisite": "claim:work-in-flight",
+      "reason": "Each of the m launching threads independently obeys the per-thread queue bound W_i <= f + k_max."
+    }
+  ]
+}

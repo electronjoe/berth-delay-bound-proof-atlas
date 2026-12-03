@@ -1,0 +1,374 @@
+\section{Evaluation}
+\label{sec:eval}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_bars_pairs.pdf}
+\caption{Each latency-critical tenant next to BERT-large training at 30\%, 50\% and 70\% of its capacity alone
+(perception: 30 frames/s). Top: SLO attainment (dashed: Alone); bottom: training, \% of alone. MPS, DySM-style and
+multi-stream: Table~\ref{tab:summary}.}
+\label{fig:bars-pairs}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_bars_multi.pdf}
+\caption{The other \nOtherPoints{} points as in Figure~\ref{fig:bars-pairs}, worst tenant. (a)~Several tenants, the last
+two with two best-effort jobs; (b)~rate step, bursts, churn; (c)~the 40\% mix with SLOs scaled; (d)~30\% pairs and the
+mix next to ResNet-50 (RN-50) training or the GEMM job. --: not run (MPS static partitions beside BERT-large training
+and the GEMM job).}
+\label{fig:bars-multi}
+\end{figure*}
+
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{1.0pt}
+\input{figures/tab_summary.tex}
+\caption{Berth and the \nBaselines{} baselines over all \nPoints{} points (within 5~pp of Alone: every latency-critical
+tenant within 5 percentage points of its attainment alone). Unserved tenants count as 0\tabNotRun}
+\label{tab:summary}
+\end{table*}
+
+\subsection{Methodology}
+\label{sec:eval-setup}
+
+\para{Testbed.} One NVIDIA A100 PCIe 40\,GB on Chameleon Cloud with two \hostCpu{} CPUs,
+\hostOs, driver \hostDriver, CUDA \hostCuda{} and PyTorch \hostTorch.
+
+\para{Tenants.} Latency-critical tenants are unmodified PyTorch processes that serve open-loop requests first come,
+first served; a request's latency runs from its arrival. ResNet-50 (batch 8), RetinaNet and BERT-large have Poisson
+arrivals and MLPerf's server-scenario latency constraints of 15, 100 and 130~ms~\cite{mlperf,mlperfrules} as SLOs; a
+perception loop (ResNet-50 on four frames) arrives at 30 per second with a 33.3-ms SLO. Alone, their requests take \svcResNet, \svcRetina,
+\svcBert{} and \svcPercep~ms. Best-effort tenants run closed loop: BERT-large training (batch 8, sequence 512;
+\thrAloneTrainBert{} steps/s alone), ResNet-50 training (batch 64; \thrAloneTrainResnet{} steps/s), and back-to-back
+8192$^2$ fp32 matrix multiplications (\thrAloneGemm{} per second), the \emph{GEMM job}.
+
+\para{Scenario points.} SLOs are fixed external values; load is the arrival rate as a fraction of the rate a tenant
+sustains alone, summed over a point's tenants. The \nPoints{} points (Figures~\ref{fig:bars-pairs}
+and~\ref{fig:bars-multi}) vary load, the tenant mix (\emph{the mix}: ResNet-50, RetinaNet and BERT-large together, each
+at a third of the point's load), SLO tightness (0.5 to 3$\times$), the best-effort job, a rate step, bursts replayed from the Azure Functions 2021
+trace~\cite{azuretrace} (peak minute \tracePeak$\times$ the mean), churn (\loadChurnPeak\% load
+at its peak), five and ten tenants (\loadScaleFive\% and \loadScaleTen\% load), and two best-effort jobs beside the
+40\% mix: two trainers, or BERT-large training and the GEMM job. Each
+run scores the requests that arrive in a \windowS-s window after a \warmupS-s warm-up; requests still unserved 5~s after
+the window ends count as missing their SLO. \emph{Alone} runs each tenant by itself, as the only client of an MPS server, at the point's rate.
+
+\para{Berth and its ablations.} \emph{Berth} runs the grouped layout with $f=\feedMs$~ms shared by the best-effort
+jobs, the arbitration, the deadline references with the slack rule and the 0.5-ms grace period, the tiered feed, and
+the 500-$\mu$s best-effort slice with its rule. The suite's tenants declare arrival deadlines, the LLM engines of
+\S\ref{sec:eval-llm} iteration deadlines, and one LLM point, the only one with a request server beside an engine, mixes
+both. Each ablation removes one more mechanism, in this order: the slice rule, the
+arbitration, the shared budget (only with two jobs), the grace period,
+and the slack rule (every tenant then an arrival-deadline tenant); \emph{Feed only} is feed control with the arrival-deadline
+gate (\S\ref{sec:design-reference}) and nothing else, in the grouped and the separate layout (\S\ref{sec:design-layouts}).
+To separate the mechanisms (\S\ref{sec:eval-why}), \emph{Slice only} runs the 500-$\mu$s best-effort slice without feed
+control or the tiered feed, \emph{Tiered + slice} adds the tiered feed to it, and \emph{Feed + tiered feed} adds the
+tiered feed to Feed only (grouped).
+
+\para{Baselines.} \emph{Time-slicing}: each tenant its own process. \emph{MPS}, \emph{MPS priority} (best-effort
+clients at below-normal priority), \emph{MPS limits} (active-thread percentages) and \emph{MPS static partitions}
+(4-SM chunks; driver 595.91.07, which they require); the last two give each latency-critical tenant the fewest TPCs (two SMs
+each) on which an M/D/1 queue's p99 latency stays within 60\% of its SLO, leaving the best-effort job at least four.
+\emph{TPC quotas (LithOS-like)}: our re-implementation of LithOS's quotas and stealing~\cite{lithos}, with the quotas of MPS
+limits and idle quota lent to best-effort kernels predicted to finish within 0.5~ms; no atomizer, right-sizing or
+frequency scaling. \emph{DySM-style}: partitions sized by the same model, resized on reported latency~\cite{dysm}. \emph{XSched}~\cite{xsched}: release v1.2.0, Level-1 queues, tenants on
+non-default streams, best-effort in-flight threshold 2; its chip-independent Level~3 (time-slice groups) is worse on the A100
+(worst tenant, \xsThreeAMean\% against \xsOneAMean\% over eight points) and better on the GH200 (\S\ref{sec:eval-gpu2}). \emph{Multi-stream}: all tenants
+as threads of one process with stream priorities. \emph{TGS}~\cite{tgs}: its release, ported to CUDA~12, scheduling
+untouched. \emph{MIG}: the smallest instance per tenant whose predicted SLO attainment reaches 95\%, the largest left
+for the best-effort job. \emph{Orion}~\cite{orion} and \emph{Tally}~\cite{tally}: their releases, the tenant with the
+tightest SLO as Orion's high-priority client.
+
+\para{Metrics and protocol.} We report each latency-critical tenant's \emph{SLO attainment}, the share of its
+requests that meet the SLO, and the best-effort job's throughput relative to the job alone. A point's \emph{worst
+tenant} is its latency-critical tenant with the lowest SLO attainment. A tenant that a
+policy does not serve counts as 0\%, as does every tenant of a point a policy cannot run (``n/s'': in their releases, XSched's
+Level-1 queue fails on ResNet-50 training's launches, TGS supports one low-priority process, and Orion cannot model
+churn or two training clients). Averages weight every point equally. Each cell, a point under one policy, is the mean of three runs (MPS static partitions: two, on
+driver 595.91.07; one MIG cell: two), and error bars span the runs.
+
+\subsection{Does Berth meet SLOs, and at what cost?}
+\label{sec:eval-overall}
+
+Averaged over all points and tenants (Table~\ref{tab:summary}), Berth attains \aggBerthAtt\% (Alone: \aggAloneAtt\%)
+and keeps \aggBerthThr\% of the best-effort throughput. The four baselines that come closest in SLO attainment, MIG,
+MPS static partitions, MPS limits and TPC quotas (LithOS-like), do so by keeping the best-effort job away from the GPU: Berth keeps
+\thrRatioRange$\times$ their best-effort throughput, and every tenant stays within 5 percentage points of
+its attainment alone on \aggBerthClose{} of the \nPoints{} points, against at most \aggMpslimitsClose{}.
+
+A scheduler that serves requests one at a time with the whole GPU attains Alone's SLO attainment and leaves the
+best-effort job $1-U$ of the GPU, where $U$ is the share the requests need alone (each tenant's arrival rate times its
+request's GPU busy time, summed over the tenants). Averaged over the \nPoints{} points, $1-U$ is \feasCornerAll\%: the
+sequential-service bound of Figure~\ref{fig:intro}. It is not a physical limit, since spatial sharing can overlap a
+request's idle gaps with best-effort work. No baseline that keeps at least Berth's best-effort
+throughput attains more than \frontierAll\% on average
+(\frontierAllWho; Figure~\ref{fig:intro}). In Figure~\ref{fig:split}, Berth keeps the GPU busy
+\splitBerthBusyLo--\splitBerthBusyHi\% of the window and splits it about as time-slicing does (\splitBerthLc\%
+latency-critical, \splitBerthBe\% best-effort, switches \splitBerthCtxLo--\splitBerthCtxHi\%): it fits best-effort work
+into the gaps between requests instead of idling the GPU. The job's turns yield
+\splitBerthBeThrLo--\splitBerthBeThrHi\% of its throughput alone, slightly less than their share of the window: a
+slice-sized turn runs colder than a continuous one, its caches refilled after every switch. MIG idles \splitMigIdle\% and
+serves no best-effort job; TGS idles \splitTgsIdle\% beside training (best-effort \splitTgsBe\%) and cannot throttle
+the GEMM job; MPS limits keeps best-effort kernels resident \splitLimitsResident\% of the time, yet the job runs at
+\splitLimitsThrLo--\splitLimitsThrHi\% of its throughput alone. MPS and MPS priority keep more throughput, but a
+request's blocks wait behind the training job's: the worst tenant attains under 1\% on \zeroMps{} points under MPS and
+\zeroMpsprio{} under MPS priority. On the \nXsPoints{} points it
+can run, XSched attains \R{agg/xs/xsched/attmean}\% at
+\R{agg/xs/xsched/thr}\% of the best-effort job's throughput, Berth \R{agg/xs/berth-full/attmean}\% at
+\R{agg/xs/berth-full/thr}\%; XSched decides per command, so best-effort work resumes between a request's launches.
+Without an atomizer, TPC quotas (LithOS-like) lends idle TPCs to few training kernels and keeps about the best-effort
+throughput MPS limits keeps (\aggLithosThr\% against \aggMpslimitsThr\%); Tally's PyTorch build lacks
+cuDNN, so most tenants are overloaded even alone.
+GPreempt~\cite{gpreempt}, built with its patched 550.120 driver and TVM commit, reproduces its artifact's
+microbenchmark: VGG-19 at 100 requests/s beside continuous ResNet-152 is delayed 153~$\mu$s per request, against
+631~$\mu$s with two plain contexts, at a 19\% best-effort cost. For ResNet-50 at the 30\% point's rate beside a dense GEMM job,
+71.6\% of requests meet the SLO against 93.8\% alone: a per-context slice without feed control or GPreempt's early
+execution hint (\S\ref{sec:related}) leaves a request behind the queued best-effort work.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_split.pdf}
+\caption{Where the GPU's time goes on the 40\% mix (the GPU's compute engine, one traced run per cell, \% of the
+window); above
+each bar, that run's worst-tenant SLO attainment.}
+\label{fig:split}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_tail.pdf}
+\caption{The tail: the worst tenant's p99 latency over its SLO per point (log; dashed: the SLO).
+$\times$: cannot run or not served.}
+\label{fig:tail}
+\end{figure}
+
+Berth's tail exceeds the SLO: its worst tenant's p99 is \tailBerthMed$\times$ its SLO at the median point and at
+most \tailBerthMax$\times$ (Figure~\ref{fig:tail}); MPS limits, MPS static partitions, TPC quotas (LithOS-like), MIG and TGS are close
+at the median (\tailShareMedLo--\tailShareMedHi$\times$) but reach \tailShareMaxLo--\tailShareMaxHi$\times$.
+XSched and DySM-style stay within \tailXsMax$\times$ and time-slicing's median is \tailTsMed$\times$; MPS, MPS priority,
+multi-stream, Orion and Tally miss by orders of magnitude at the median.
+
+\subsection{What does each mechanism contribute?}
+\label{sec:eval-why}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_ablation.pdf}
+\caption{What each mechanism contributes. (a)~Berth and five ablations over all \nPoints{} points (without the slice
+rule and without the arbitration equal Berth here and are not shown). (b)~Five and ten tenants, the 40\% mix with SLOs halved; (c)~the 30\% ResNet-50 and BERT-large
+pairs and the 40\% mix next to the GEMM job, mechanisms added one at a time (grouped; slice only on the ResNet-50
+pair: separate). Bottom: best-effort job, \% of alone. Ablation names are cumulative: each also lacks the mechanisms
+before it in \S\ref{sec:eval-setup}'s order.}
+\label{fig:ablation}
+\end{figure}
+
+Each mechanism closes a gap the others leave (Figure~\ref{fig:ablation}(a)). Feed only (grouped) keeps the worst tenant at
+\aggFeedGrpAttMin\% on average; the tiered feed and the slice raise it to \aggBerthNgAttMin\%, and the grace period to
+\aggBerthNsbAttMin\%, while best-effort throughput goes from \aggFeedGrpThr\% to \aggBerthNsbThr\%. The slack rule changes
+nothing on the suite, whose tenants declare arrival deadlines; it decides the LLM points (\S\ref{sec:eval-llm}). The
+shared budget acts only with two best-effort jobs (\S\ref{sec:eval-robust}), the slice rule only beside an engine and a request server, and the arbitration only with
+two jobs beside an engine (both \S\ref{sec:eval-llm}); over all points Berth attains \aggBerthAttMin\% at \aggBerthThr\%.
+
+The tiered feed and the slice address different points (Figure~\ref{fig:ablation}(b, c)). With five and ten tenants
+and with halved SLOs, the tiered feed raises the worst tenant from \FeedGrpScaleFiveMin\%, \FeedGrpScaleTenMin\% and
+\R{tight-x0.50/berth-grouped/attmin}\% to \tierOnlyScaleFive\%, \tierOnlyScaleTen\% and \tierOnlyTightHalf\%; next to
+the GEMM job the slice raises it (\S\ref{sec:eval-kernel}). For one tenant the slice suffices alone (\scSliceRn\% and
+\scSliceRnGemm\% on the ResNet-50 pairs); for several it does not (\nScMulti{} multi-tenant points:
+\scMultiSlice\% with the slice alone and \scMultiTierSlice\% with the slice and the tiered feed but no gate, against
+\scMultiBerth\% for Berth).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_feed.pdf}
+\caption{Feed control's two conditions and $f$: worst tenant (top; dashed: Alone) and best-effort job (bottom), each
+one change to Berth (on the ResNet-50 pair, to Berth without the grace period).}
+\label{fig:feed}
+\end{figure}
+
+\para{The two conditions and $f$.} On the ResNet-50 pair either condition alone attains what both do
+(\rnSubGateOnly\% and \rnSubQbOnly\%, Berth \R{pair-resnet50-load30/berth-full/attmin}\%), but where SLOs are tight or
+load is high either alone lowers the worst tenant's SLO attainment by \fcLossLo--\fcLossHi{} points (Figure~\ref{fig:feed}). The gate protects a running request; the queue bound protects the next
+one from a backlog built between requests. Attainment is flat for $f$ from 0.3
+to 1~ms (with $f=0.3$~ms the worst tenant attains \fcFShortTight\% with SLOs halved and \fcFShortMix\% at 70\% load,
+against Berth's \R{tight-x0.50/berth-full/attmin}\% and \R{mix-load70/berth-full/attmin}\%); $f=3$~ms costs
+\fcLongCostTight{} points with SLOs halved and buys no throughput.
+
+\subsection{What overhead does Berth add?}
+\label{sec:eval-cost}
+
+The launch hook lengthens a tenant's request or step, run alone, by \shimRnPct\%
+(ResNet-50, \shimRnLaunches{} launches per request), \shimTrainRnPct\% (ResNet-50 training), or under 1\% (RetinaNet, BERT-large, the
+perception loop, BERT-large training, the GEMM job). The gate sleeps in 20-$\mu$s steps, spinning only when the queue
+drains within 0.2~ms: on the ResNet-50 pair Berth's processes use \cpuPairBerth\% of one core, against
+\cpuPairRef\% under plain time-slicing, where the training job, never held, spins in the driver; \texttt{berthd} uses
+\cpuBerthd\%, the slice watcher \cpuWatcher\%, and a latency-critical tenant's shim about \cpuLcShim{} point of one core.
+Against Feed only (grouped), Berth gives up \costMedian\% of the job's throughput at
+the median point, and most where many tenants hold the job back: \costScaleFive\% and \costScaleTen\% with five and ten
+tenants and \costTwobatch\% with two trainers.
+
+\subsection{How do load and tight SLOs affect Berth?}
+\label{sec:eval-sweeps}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_grace.pdf}
+\caption{The grace period at the highest loads and tightest SLOs: worst tenant (top; dashed: Alone) and best-effort
+job (bottom), with and without the grace period. Ablation names are cumulative: each also lacks the mechanisms before
+it in \S\ref{sec:eval-setup}'s order.}
+\label{fig:grace}
+\end{figure}
+
+As SLOs tighten (Figure~\ref{fig:bars-multi}(c)), Berth stays within 5 points of Alone down to 0.75$\times$; at
+0.5$\times$ it attains \R{tight-x0.50/berth-full/attmin}\% (TGS \R{tight-x0.50/tgs/attmin}\%).
+
+Load is harder (Figure~\ref{fig:bars-pairs}): at high load, requests run back to back, and the in-flight flag drops
+between them (\S\ref{sec:design-bound}'s bound assumes requests separated by synchronizations). The grace period keeps the gate closed across that gap
+(Figure~\ref{fig:grace}): BERT-large at 70\% load attains \graceBertSeventy\% with it and \graceBertSeventyNo\%
+without, and the 70\% mix \graceMixSeventy\% and \graceMixSeventyNo\%, at
+about the same best-effort throughput.
+
+\subsection{Does the slice cap a long kernel's cost?}
+\label{sec:eval-kernel}
+
+A long kernel defeats feed control alone, and the slice removes its cost (Figures~\ref{fig:bars-multi}(d)
+and~\ref{fig:ablation}(c)). Next to the GEMM job, Feed only (grouped) serves ResNet-50 at \klFeedGrpGemm\%, no better
+than time-slicing (\klTsGemm\%) or TGS (\klTgsGemm\%), and its p99 is \klFeedGrpGemmPX$\times$ Alone's, as
+\S\ref{sec:design-bound}'s bound predicts for $k_{\max}=\kMaxGemm$~ms.
+
+With the slice, Berth attains \klBerthGemm\% for ResNet-50 (p99
+\klBerthGemmPX$\times$ Alone's), \klBerthBertGemm\% for BERT-large and \klBerthMixGemm\% for the mix, and the
+GEMM job keeps \klBerthGemmThr\%, \klBerthBertGemmThr\% and \klBerthMixGemmThr\% of its throughput. Under Feed only (grouped), a 100-$\mu$s
+best-effort slice in place of the driver's default drops the five-tenant point's two ResNet-50 tenants from
+\matGrpRnLo--\matGrpRnHi\% to \hundredGrpRnLo--\hundredGrpRnHi\% and training from \matGrpThr{} to \hundredGrpThr{} steps/s.
+
+\subsection{Does Berth handle many tenants and jobs?}
+\label{sec:eval-robust}
+
+Berth leads every baseline with many tenants, which compete too (\S\ref{sec:design-bound}'s bound covers only
+best-effort work), and under churn; two best-effort jobs are its weakest case after halved SLOs. With five
+and ten tenants, the worst tenant attains \BerthScaleFiveMin\% and \BerthScaleTenMin\% under Berth, TGS
+\R{scale-5/tgs/attmin}\% and \R{scale-10/tgs/attmin}\%, XSched \R{scale-5/xsched/attmin}\% and \R{scale-10/xsched/attmin}\%. With two trainers beside the 40\% mix, the
+shared budget raises the worst tenant from \R{twobatch-mix-load40/berth-nsb/attmin}\% to
+\R{twobatch-mix-load40/berth-full/attmin}\% at
+\R{twobatch-mix-load40/berth-nsb/thr}\% and \R{twobatch-mix-load40/berth-full/thr}\% of the jobs' throughput. With
+training and the GEMM job, ResNet-50 attains \tjBerthWorst\% while training and the GEMM job keep \tjBerthTrain\% and
+\tjBerthGemm\% of their throughput alone: two contexts take two turns per round, doubling \S\ref{sec:design-bound}'s $n$, and
+the budget bounds the queue, not the turns. MPS
+limits, TPC quotas (LithOS-like) and MIG attain \tjMpslimitsWorst\%, \tjLithosWorst\% and \tjMigWorst\% while keeping
+\tjMpslimitsThr\%, \tjLithosThr\% and \tjMigThr\% of the jobs' throughput; time-slicing and XSched attain \tjTsWorst\%
+and \tjXsWorst\%.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_churn.pdf}
+\caption{Churn: per-request latency over the SLO (log scale; dashed: the SLO) under (a) Berth, (b) feed only
+(grouped), (c) slice only (grouped), (d) time-slicing.}
+\label{fig:churn}
+\end{figure}
+
+Under churn, Berth's worst tenant attains \R{churn-load40/berth-full/attmin}\% (Figure~\ref{fig:bars-multi}(b)); MPS
+limits, MPS static partitions and TPC quotas (LithOS-like) leave the perception loop at 0\% once it joins, and MIG
+leaves ResNet-50 at 0\% in its one-seventh instance. In Figure~\ref{fig:churn}, once the loop joins, ResNet-50
+requests miss under Feed only (grouped), every tenant misses under Slice only while all four run (45--60~s), and under
+time-slicing the loop's own latency never recovers.
+
+\subsection{Can Berth co-serve LLM engines?}
+\label{sec:eval-llm}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_llm.pdf}
+\caption{LLM points: worst tenant's SLO attainment (top) and best-effort job (bottom; two jobs: mean); dotted:
+Alone. Three, five services: 66\%, 67.5\% load. ``no start'': never started; $\times$: cannot
+run\llmNotRunNote; ablations lack the slice rule. Multi-stream, Orion and Tally cannot host vLLM. Ablation names are cumulative, as in
+Figure~\ref{fig:ablation}.}
+\label{fig:llm}
+\end{figure}
+
+Berth co-serves vLLM engines with a training job, meeting both targets for nearly every request. We run
+vLLM 0.11.0~\cite{vllm} services of Qwen2.5-1.5B and -0.5B~\cite{qwen25} with CUDA graphs and
+torch.compile, with
+arrivals and lengths from the Azure LLM inference trace 2023~\cite{splitwise}, for 180~s next to BERT-large training or
+the GEMM job. Every request must meet a time to first token (TTFT) of 250~ms and a time per output token (TPOT) of
+25~ms, tighter than MLPerf's interactive category for an 8B model~\cite{mlperfrules51}; the
+services declare iteration deadlines with the TPOT target as $D$. Each point runs a 1.5B and a 0.5B service, except the
+three- and five-service points, which add 0.5B services, and the mixed point, which runs one 1.5B service beside
+ResNet-50. A service's load is its demanded output tokens per second over its solo capacity, summed over a point's
+services.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_tpot.pdf}
+\caption{TPOT p99 of the worst service per LLM point (``no start'': never started; a number: a bar beyond the axis).
+Ablation names are cumulative, as in Figure~\ref{fig:ablation}.}
+\label{fig:tpot}
+\end{figure}
+
+Under Berth the worst service attains \llmBerthWorstMin--\llmBerthWorstMax\% on every point without a request server (Figure~\ref{fig:llm}),
+while training keeps \llmBerthBeLo--\llmBerthBeHi\% of its
+throughput alone and the GEMM job \llmBerthBeGemm\%. The slack rule is what lets the best-effort job run: treating the
+engines as arrival-deadline tenants, the last ablation also attains \llmBerthNsngWorstMin\% but leaves training
+\llmBerthNsngBeLo--\llmBerthNsngBeHi\%, since an engine is in a step almost all the time. The work the slack
+rule admits runs inside the steps' slack, as the TPOT tail shows (Figure~\ref{fig:tpot}): the worst service's
+TPOT p99 is \llmBerthTpotLo--\llmBerthTpotHi~ms under Berth and \llmBerthNsngTpotLo--\llmBerthNsngTpotHi~ms when the gate
+holds for every step, both within the target, and its TTFT p99 at most \llmBerthTtftHi~ms. The guard $g$ trades that tail against the job: from 10 to 30\% of $D$,
+TPOT p99 falls from \sensTpotTenA{} to \sensTpotThirtyA~ms and the job's throughput from \sensBeTenA{} to
+\sensBeThirtyA\% at 40\% load (\sensTpotTenB{} to \sensTpotThirtyB~ms, \sensBeTenB{} to \sensBeThirtyB\% at 70\%), every
+target met; varying $c$ from 0.15 to 0.6~ms changes TPOT p99 by less than \sensCTpot~ms and the job's throughput by less
+than 1 point.
+
+The stock mechanisms cannot serve a decode loop: on the points without a request server, under time-slicing, MPS and MPS priority, the worst service's TPOT p99
+reaches \llmStockTpotLo--\llmStockTpotHi~ms and it meets at most \llmStockWorstMax\% of its requests. \llmShareNames{} keep the worst service at \llmShareWorstLo--\llmShareWorstHi\% and \llmShareBeLo--\llmShareBeHi\% of
+the best-effort job's throughput, with three exceptions. At 70\% load the 0.5B service is too slow on MIG's one-seventh
+instance (\llmMigSeventy\%) and on its 8-TPC quota under TPC quotas (LithOS-like), \llmLithosSeventy\%; with five services
+MIG has no instance left for training; with two jobs MPS limits does not start. At 40\% and 70\% load and with three
+services the partitions keep more training than Berth, with five services less. TGS meets every target on the two- and three-service points beside training but leaves it at most
+\llmTgsBeMax\%. With two jobs, the
+arbitration decides the split: without it the GEMM job gets \tjlNbaGemm\% and training \tjlNbaTrain\% (\tjlNbaWorst\%
+met); with it \tjlBerthGemm{} and \tjlBerthTrain\%, every request met, TPOT p99 \tjlBerthTpot{} instead of
+\tjlNbaTpot~ms. MIG serves only training (\tjlMigTrain\%), TPC quotas (LithOS-like) only the GEMM job (\tjlLithosGemm\%);
+time-slicing and XSched meet \tjlTsWorst\% and \tjlXsWorst\%.
+
+On the mixed point, ResNet-50 (15-ms SLO) beside a 1.5B service and the GEMM job, the slice rule takes ResNet-50 from
+\mxNsrRn{} to \mxBerthRn\% and the service from \mxNsrSvc{} to \mxBerthSvc\% met, at \mxBerthBe\% of the GEMM job's throughput,
+\mxBeCost{} points less than without the slice rule; the service's per-step target binds (TPOT p99 \mxBerthTpot~ms against 25), as the job's turns
+still take the step's slack. Without the declared reference, Berth meets \mxNsngRn\% and \mxNsngSvc\% but keeps only
+\mxNsngBe\% of the job: the declared slack rule gives the GEMM job its room. MPS limits and TPC quotas (LithOS-like)
+meet at least \mxSpatialLo\% for both tenants at \mxSpatialBeLo--\mxSpatialBeHi\% of the job; Berth trails them on attainment with about
+\mxThrRatio$\times$ their best-effort throughput.
+
+\subsection{Does Berth carry to another GPU?}
+\label{sec:eval-gpu2}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_gh200.pdf}
+\caption{Worst tenant per point, A100 (x) vs GH200 (y). Berth stays top right; the baselines rise with the GH200's shorter
+kernels.}
+\label{fig:gh200}
+\end{figure}
+
+On a GH200 (Grace CPU, H100 with 132 SMs) with the same 580.178.04 open driver, tenants,
+points and deadlines, Berth's mechanisms carry over: the slice setting is honored (a tiny kernel's p99 under the GEMM hog falls from \ghPortPingDef{} to
+\ghPortPingFive~ms, at a \ghPortHogCost\% cost to the hog), the tiered feed
+holds launches on every multi-tenant point, and every launch uses all 132 SMs (after a Hopper fix in the mask library). Berth
+attains \ghBerthWorst\% for the worst tenant and \ghBerthMean\% on average at \ghBerthThr\% of the best-effort job
+(A100, the same \nGhPoints{} points, all but the one with BERT-large training and the GEMM job: \ghABerthWorst\%,
+\ghABerthAtt\%, \ghABerthThr\%). Berth kept its A100 settings; MPS limits and MIG were re-sized for this host. Every baseline gains (Figure~\ref{fig:gh200}): the H100's
+kernels are about half as long, so a 2-ms slice costs a request less. Berth still leads time-slicing, MPS limits and
+MIG by \mbox{\ghLeadLo--\ghLeadHi} points of worst-tenant attainment, with \ghThrVsMig$\times$ MIG's and \ghThrVsLimits$\times$
+MPS limits' best-effort throughput. On the points each supports, TGS comes within \ghTgsBehind{} points of Berth's worst tenant at a fifth of Berth's
+best-effort throughput, and XSched trails by \ghXsBehind{} points while keeping \ghXsThr\% of the best-effort job against
+Berth's \ghBerthOnXsThr\%. \mbox{ResNet-50}, launch-bound on the Grace CPU, misses its SLO even alone at 30\% load and
+above; the many-tenant points are a looser test (ten tenants: \ghScaleTen\% on the GH200 against \ghScaleTenA\% on the
+A100). On the five LLM points without a second job or a request server (vLLM 0.11's aarch64 wheel), Berth,
+MPS limits and MIG meet every target, at \ghLlmBerthThr\%, \ghLlmMpslimitsThr\% and \ghLlmMigThr\% best-effort, and time-slicing attains \ghLlmTsWorst\%: on this GPU only time-slicing falls behind. With Qwen2.5-7B (at
+40\% and 70\% load beside training, beside the GEMM job, and with a 1.5B service), Berth's worst service meets both
+targets for \sevenBBerthMetLo--\sevenBBerthMetHi\% of requests at \sevenBBerthThrLo--\sevenBBerthThrHi\% best-effort
+throughput; time-slicing reaches \sevenBTsMetLo--\sevenBTsMetHi\%, MPS limits
+\sevenBMpslimitsMetLo--\sevenBMpslimitsMetHi\%, and MIG \sevenBMigMetLo--\sevenBMigMetHi\% with no instance left for the
+best-effort job beside the 49-GB model. With two jobs beside the 7B, the arbitration lifts Berth's worst service from
+\sevenTwoNoArbMet\% to \sevenTwoArbMet\% and training from \sevenTwoNoArbTrain\% to \sevenTwoArbTrain\%. XSched at Level~3
+attains \ghXsThreeWorst\% at \ghXsThreeThr\% over eight points (Level~1: \ghXsOneWorst\% at \ghXsOneThr\%;
+Berth \ghBerthEightWorst\% at \ghBerthEightThr\%).

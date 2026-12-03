@@ -1,0 +1,33 @@
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\para{Signals Berth does not see.} The shim sees launches and synchronizations, not request queues: a
+request that starts after the grace period meets a fresh $W$, and under bursts a held tenant's requests back up.
+Berth is weakest there and near saturation, and an exposed queue length would close both gaps.
+
+\para{Profiles and graphs.} A new model, batch size or GPU calls for a new profile. A job whose kernels vary breaks
+\S\ref{sec:design-bound}'s assumption that the profile predicts the kernels: BERT-large training with a sequence length drawn per step from 128 to 512
+runs up to \vlUnder$\times$ longer than its profile predicts, yet next to it Berth's worst tenant stays within
+\vlPairDiff{} points (the 30\% BERT-large pair) and \vlMixDiff{} points (the 40\% mix) of its attainment beside the
+fixed-shape job (\vlPair\% against \vlPairFixed\% and \vlMix\% against \vlMixFixed\%): the slice bounds what a misprediction does to a request, so the queue bound degrades and
+the SLO does not. A graph is gated as one
+launch (\S\ref{sec:impl}); graphs launched from device code are not seen.
+
+\para{What Berth does not govern.} The grouped layout puts the latency-critical tenants in one MPS fault domain, which
+the separate layout avoids at the cost of slicing between them, and orders them by the tiered feed's guard, a
+heuristic without a bound. Berth does not manage memory capacity (every footprint fits here), copy-engine and PCIe traffic, or L2 and memory bandwidth, of which
+latency-critical turns use \smLcDramLlm\% of DRAM read bandwidth on the 40\%-load LLM point (\smLcDramSeven\% at 7B).
+
+\para{Portability.} TPC masks are less portable: the 64-bit
+interface reaches 54 of the GH200's 66 TPCs, so TPC quotas (LithOS-like) need 128-bit masks there;
+Berth sets no mask.
+
+\para{Trust model.} One operator starts every tenant. The slice control is
+unprivileged, so a tenant running its own code could raise its slice: Berth isolates tenants from interference,
+not from a hostile tenant. Containment (a filter on that RM control, or \texttt{berthd} checking each
+tenant's slice) is future work.
+
+\para{Future drivers.} The control stayed unprivileged on every driver we probed: GPreempt's patched 550, the 560
+proprietary and the 580 open module~\cite{gpreempt}, on Ampere and Hopper GPUs; Tegra GPUs remain unchecked. A
+driver that privileged it would cost Berth the slice and its long-kernel results (\S\ref{sec:eval-kernel}); feed
+control needs nothing from the driver.

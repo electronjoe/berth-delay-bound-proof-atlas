@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "title": "Berth: SLO-Preserving GPU Sharing Without New Preemption",
+  "authors": [
+    "Mohammadali Khodabandehlou",
+    "Mahdi Alizadeh",
+    "Lei Gao",
+    "Murali Annavaram",
+    "Bhaskar Krishnamachari"
+  ],
+  "citation_details": "November 2026",
+  "edition": "arXiv:2611.25091v1",
+  "revision": "2611.25091v1",
+  "publication": "https://arxiv.org/abs/2611.25091v1",
+  "paper_overview": "Berth enables latency-critical inference services and best-effort training jobs to share a GPU without modifying applications, kernels, or drivers. Section 3.6 analyzes the worst-case scheduling delay an inference request or continuous-batching engine step can suffer under Berth's feed-control queue bound, request gate, slack rule, and per-tenant time slices, together with explicit bounds when key tracking assumptions relax.",
+  "tex": [
+    {
+      "path": "manuscript/tex/main.tex",
+      "sha256": "0e71e42b94293874d9a0896ec2179dbb665fc28ca3c49823150aef49e96b06c0"
+    },
+    {
+      "path": "manuscript/tex/figures/generated.tex",
+      "sha256": "7cfd4598105cc8e2ebbde0beb00c6e3fd39efab2dfa6145572274cb5a36d4b2f"
+    },
+    {
+      "path": "manuscript/tex/sections/abstract.tex",
+      "sha256": "7e27402b366c35f73e6925bda3edcee4b4fe3ded388f9ad3394c7d0784dab5d7"
+    },
+    {
+      "path": "manuscript/tex/sections/intro.tex",
+      "sha256": "b0fffd6f3ddc2b6d9606fc330f037309a023c1d1b36dd78bf5542a918def30b2"
+    },
+    {
+      "path": "manuscript/tex/sections/background.tex",
+      "sha256": "4a5a05ed4fb23400afe2829fb0dc9072e2040325d1d535de7d4c8760b832d33e"
+    },
+    {
+      "path": "manuscript/tex/sections/design.tex",
+      "sha256": "6be97db579c0ca6194075e81db7524543cb7581cb9107fe4d988e8ada32cce5d"
+    },
+    {
+      "path": "manuscript/tex/sections/implementation.tex",
+      "sha256": "8c6757fd99546efe489941daac4c51132ea2a58ed509441b261ca2339bb32265"
+    },
+    {
+      "path": "manuscript/tex/sections/evaluation.tex",
+      "sha256": "462c58c539d02f90b9774e03f9039e49f0cce722b8fb30ec033a5766c2fbe8e7"
+    },
+    {
+      "path": "manuscript/tex/sections/discussion.tex",
+      "sha256": "d390862021fcf263ec81762810f27c712ca0dec38e07971b1008b9c3c34cca24"
+    },
+    {
+      "path": "manuscript/tex/sections/related.tex",
+      "sha256": "c660b28408a676e942d7506f7f0a808d4e40df44e022f607871b039aeb655e05"
+    },
+    {
+      "path": "manuscript/tex/sections/conclusion.tex",
+      "sha256": "52218b72bc5e5eaa16bc9038ae3768a60f51d4fcd56284dc0e8378a06a16f58c"
+    }
+  ],
+  "pdf": {
+    "path": "manuscript/paper.pdf",
+    "sha256": "bbb654981eabed5200f8d726b75880bbd79d7fdab2a6abbd94719894e220bdc6"
+  },
+  "source_archive": {
+    "path": "manuscript/submission.source",
+    "sha256": "fa7876d45dc30815887b123938a99c85f9cc70462850fa4566251e269191cb01"
+  },
+  "environments": [
+    "theorem",
+    "lemma",
+    "proposition",
+    "corollary",
+    "conjecture",
+    "claim"
+  ],
+  "extra_claims": [
+    {
+      "id": "claim:work-in-flight",
+      "kind": "proposition",
+      "title": "Queue bound on best-effort work in flight",
+      "file": "manuscript/tex/sections/design.tex",
+      "start_line": 131,
+      "end_line": 133,
+      "adjacent_proof": true
+    },
+    {
+      "id": "claim:request-delay",
+      "kind": "theorem",
+      "title": "Arrival-deadline request delay bound",
+      "file": "manuscript/tex/sections/design.tex",
+      "start_line": 136,
+      "end_line": 140,
+      "adjacent_proof": true
+    },
+    {
+      "id": "claim:engine-step-delay",
+      "kind": "theorem",
+      "title": "Engine-step slack-rule delay and SLO bound",
+      "file": "manuscript/tex/sections/design.tex",
+      "start_line": 140,
+      "end_line": 143,
+      "adjacent_proof": true
+    },
+    {
+      "id": "claim:stale-q-bound",
+      "kind": "proposition",
+      "title": "Stale-q overrun work bound (Assumption 1)",
+      "file": "manuscript/tex/sections/design.tex",
+      "start_line": 146,
+      "end_line": 149,
+      "adjacent_proof": true
+    },
+    {
+      "id": "claim:multithread-bound",
+      "kind": "proposition",
+      "title": "Multi-thread per-process work bound (Assumption 2)",
+      "file": "manuscript/tex/sections/design.tex",
+      "start_line": 148,
+      "end_line": 150,
+      "adjacent_proof": true
+    }
+  ],
+  "claim_order": [
+    "claim:work-in-flight",
+    "claim:request-delay",
+    "claim:engine-step-delay",
+    "claim:stale-q-bound",
+    "claim:multithread-bound"
+  ],
+  "focus": "claim:request-delay",
+  "proof_work": {
+    "mode": "paper",
+    "profile": "quick"
+  },
+  "witness_search": "skip",
+  "folio": {
+    "short_title": "Berth GPU Scheduling Delay Bounds",
+    "featured_claim": "claim:request-delay",
+    "blurb": "Lean 4 formalization of Section 3.6 of Berth (arXiv:2611.25091v1): abstract scheduler bounds on best-effort work in flight, arrival-deadline request delay, engine-step slack-rule delay, and assumption-relaxation bounds.",
+    "figure": {
+      "path": "assets/fig_episode.png",
+      "alt": "Schematic timeline of a Berth feed-control episode showing request gate, tier hold, grace period, slack close, and GPU context turns.",
+      "caption": "Figure 4 (manuscript p. 5): Feed-control episode showing request gate, best-effort turns, grace period, and engine slack closing.",
+      "page": 5
+    }
+  },
+  "hosting": {
+    "decision": "github",
+    "repository": "https://github.com/electronjoe/berth-delay-bound-proof-atlas",
+    "visibility": "public",
+    "site": "https://electronjoe.github.io/berth-delay-bound-proof-atlas/",
+    "lean_ci": "enabled",
+    "lean_ci_level": "paranoid"
+  },
+  "reader": "reader.json",
+  "work": {}
+}

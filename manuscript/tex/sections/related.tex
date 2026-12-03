@@ -1,0 +1,44 @@
+\section{Related Work}
+\label{sec:related}
+
+\para{Colocation.} CPU colocation relies on interference prediction~\cite{bubbleup}, tail-latency
+feedback~\cite{heracles,parties} and microsecond-scale core reallocation and policy switching~\cite{shenango,caladan,akts}; cluster managers fill
+spare capacity~\cite{borg}, which tail latency makes delicate~\cite{tailatscale}.
+
+\para{Controlling what reaches the GPU.} OS work schedules GPU submission by priority~\cite{timegraph}, manages GPUs as
+resources~\cite{gdev,ptask} or enforces fair shares~\cite{disengaged}. Baymax reorders accelerator tasks by
+predicted duration and Prophet predicts co-location interference~\cite{baymax,prophet}; AntMan throttles the
+opportunistic job in the framework~\cite{antman}, and Salus and PipeSwitch time-share one GPU between
+jobs~\cite{salus,pipeswitch}. TGS, closest to Berth in deployment, adapts the
+opportunistic job's launch rate to the production job's throughput~\cite{tgs}; XSched turns streams into preemptible
+queues~\cite{xsched}. Orion launches a best-effort kernel only when the high-priority client is idle, or the kernel is
+small and complementary in resource profile, bounding outstanding work by predicted duration~\cite{orion}; feed
+control applies that intuition across processes and leaves the preemption to the hardware. REEF resets idempotent
+kernels on AMD GPUs~\cite{reef} and Picker validates idempotency at each launch~\cite{picker}; Paella schedules kernels
+in the serving system~\cite{paella}.
+
+\para{Preemption.} GPU preemption has been proposed in hardware~\cite{tanasic,chimera} and through kernel
+transformations~\cite{flep,effisha}. GPreempt's reservation needs an early execution hint, a
+blocking kernel launched on the critical stream before each request (100~$\mu$s ahead in its release), which its
+scheduled loads allow~\cite{gpreempt}; open-loop arrivals give none, so for our tenants it could only launch at arrival. Its limits (one
+process, two contexts, TVM graphs replayed as CUDA graphs, a patched driver; no PyTorch, vLLM, training or second
+process) are those of its release, not of its idea. Berth's Slice only configuration (\S\ref{sec:eval-why}) isolates the
+mechanism both share, an asymmetric per-context slice (500~$\mu$s; GPreempt's release: 1~s and 1~$\mu$s). gpu\_ext exposes slices and priorities to eBPF policies in the
+module~\cite{gpuext}, Valve disables the offline job's channels while an online request is active~\cite{valve}, and GCAPS adds
+context-level priorities on embedded GPUs~\cite{gcaps}. XSched's Level~3 preempts a context by zeroing its slice
+through the control Berth uses~\cite{xsched}; Berth instead fixes a short best-effort slice once and composes it with
+feed control. Tally and Hummingbird rewrite or split best-effort kernels from
+PTX~\cite{tally,hummingbird}, LithOS's atomizer splits them without it~\cite{lithos}, and MorphX recompiles them into
+persistent workers~\cite{morphx}; closed-library kernels have no PTX to rewrite or recompile, while the slice applies to
+every kernel.
+
+\para{Spatial sharing and scheduling above the GPU.} MPS limits, static partitions, MIG~\cite{migdoc,migchar} and
+TPC masks~\cite{libsmctrl,bakita_partition} divide the SMs; CUDA's green contexts (12.4 and later) partition SMs among contexts of one process, and an
+application must create its streams in them through the driver API~\cite{greenctx}. Systems size or resize such shares for
+inference~\cite{gslice,gpulet,usher,sgdrc,lithos,vitamine}, real-time tasks~\cite{dysm}, LLM
+serving~\cite{muxserve,bullet,nexusllm} and production clusters~\cite{muxflow}; a
+partition idles when its owner does (Figure~\ref{fig:split}).
+Serving systems~\cite{clipper,clockwork,nexus,infaas,shepherd,alpaserve}, iteration-level LLM
+engines~\cite{orca,vllm,sarathi}, phase-disaggregated serving~\cite{distserve,splitwise} and cluster
+schedulers~\cite{gandiva,tiresias,gavel,pollux} work above Berth, which builds on measurements
+of NVIDIA's scheduling~\cite{amert,pitfalls,bakita_demystify}.

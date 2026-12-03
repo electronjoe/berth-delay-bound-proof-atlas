@@ -1,0 +1,92 @@
+\section{Introduction}
+\label{sec:intro}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_opening.pdf}
+\caption{Where Berth and every baseline land over our scenario suite: SLO attainment against the best-effort throughput
+each keeps. Gray: the best any baseline reaches at that throughput or more; hatched: beyond the sequential-service bound
+(\S\ref{sec:eval-overall}).}
+\label{fig:intro}
+\end{figure}
+
+Inference services are provisioned for their peak load, so the GPUs that host them sit partly idle most of the time.
+Production clusters fill such capacity with best-effort work, such as opportunistic training~\cite{tgs,antman} and
+offline batch inference, but on the GPUs that serve latency-critical requests they rarely can without reaching inside
+the stack~\cite{valve}, and the reason is latency. A request carries a service-level objective (SLO) of milliseconds, 15~ms for an MLPerf server-scenario
+ResNet-50 query~\cite{mlperfrules} and a per-token target for every output token of an LLM service, and on a shared
+GPU it finds the best-effort job's kernels already running or queued ahead of it. Whether the SLO holds then depends on
+how the GPU interleaves the tenants' kernels.
+
+The sharing a GPU offers comes in three families, and each gives something up (Figure~\ref{fig:intro}). Spatial sharing runs both tenants'
+kernels at once and cannot evict a running one: under NVIDIA's MPS, a request's thread blocks wait behind the training
+job's, and even at a higher client priority none of the requests of Figure~\ref{fig:cdf-pair} meet their SLO
+(\hlRnMpsprio\%). Temporal sharing gives each process its turn: under the default time-slicing, the request alternates
+slices with the training job and runs at half speed, and \hlRnTs\% of requests meet the SLO, against \hlRnAlone\% when
+the GPU serves the request alone. Hardware partitioning, such as MIG, gives the request an instance of its own, which
+idles whenever the request does.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_cdf_pair.pdf}
+\caption{Latency of ResNet-50 requests (batch 8, 15-ms SLO, Poisson arrivals at 30\% of its capacity alone) next to
+BERT-large training under the stock mechanisms, three systems and Berth.}
+\label{fig:cdf-pair}
+\end{figure}
+
+Research systems keep both the SLO and the utilization by reaching inside the stack: they run all tenants as
+threads of one process~\cite{orion}, need them on non-default streams~\cite{xschedrel}, rewrite kernels and replace
+closed-library ones with CUTLASS~\cite{tally}, split or recompile kernels~\cite{hummingbird,morphx}, or patch the driver~\cite{gpreempt,valve,gpuext}, all out of reach for an
+operator who receives tenants as they are and cannot rewrite the closed kernels of cuBLAS or cuDNN. TGS~\cite{tgs}, which runs unmodified tenants, nearly stops the best-effort job instead: in
+Figures~\ref{fig:cdf-pair} and~\ref{fig:bars-pairs} it meets the SLO for \hlRnTgs\% of requests while training runs at \hlRnTgsThr\% of its
+speed.
+
+This paper argues that reaching inside is unnecessary. Between processes, which run in separate contexts, the
+time-slicer built into commodity GPUs is already a preemptive scheduler: it stops a running kernel within a fraction of
+a millisecond once the running context has used its slice, and it switches the moment a context runs out of work
+(\S\ref{sec:bg-timeslicer}). What it lacks is priority. It is fair, so a best-effort context that has work queued, as
+a training framework that launches ahead of the GPU almost always does, receives every other slice and every idle
+moment between a request's kernels. Priority can therefore be created from outside: if the best-effort context has
+nothing to run while a request needs the GPU, the time-slicer gives the request the GPU and preempts the running
+best-effort kernel.
+
+Berth is a user-space system built on this observation. A shim preloaded into every tenant sees each kernel launch
+inside the driver, including launches from closed libraries, and feeds the best-effort job to the GPU only when no
+request needs it, which we call \emph{feed control}. While a latency-critical request is in flight, the shim holds the
+best-effort process's launches (the \emph{request gate}); otherwise it keeps the queued best-effort work, predicted
+from a profile recorded once, within one small bound per GPU (the \emph{queue bound}).
+
+When a request needs the GPU depends on where its deadline starts. A request server's
+deadline runs from each request's arrival, outside the shim's view, so Berth holds the best-effort job for the whole
+request and a short grace period after it. A continuous-batching LLM engine decodes almost without pause, and its
+per-token deadline runs from the start of each step, so Berth feeds the best-effort job while the step's remaining
+slack, measured against the engine's observed step time, allows. Each tenant declares this \emph{deadline reference}
+with its SLO, and a tenant with a looser SLO holds its launches while one with a tighter SLO has a request in flight
+(the \emph{tiered feed}).
+
+A best-effort kernel that
+is already running when a request arrives can last tens of milliseconds; Berth shortens the best-effort context's time
+slice through the unprivileged control call the driver itself uses to set it, so that such a kernel costs a request a
+fraction of a millisecond per turn. Berth changes no application, framework, kernel or driver, and needs no
+privileges.
+
+Neither mechanism suffices alone. The slice alone bounds a running kernel, not the queue ahead of a request: with ten
+tenants it leaves the worst tenant at \scSliceTen\% SLO attainment (Figure~\ref{fig:ablation}). The request gate alone lets a backlog build
+between requests and the queue bound alone lets the job run during them; with tight SLOs or high load, either alone
+lowers the worst tenant's SLO attainment by \fcLossLo--\fcLossHi{} points (Figure~\ref{fig:feed}). Feed control alone cannot
+shorten a running kernel: next to the \emph{GEMM job}, back-to-back \kMaxGemm-ms matrix multiplications (GEMMs), ResNet-50
+meets its SLO for \klFeedGrpGemm\% of requests under feed control alone and \scSliceRnGemm\% under the slice alone.
+
+We compare Berth with \nBaselines{} baselines, including the released code of XSched, TGS, Orion and Tally, on \nPoints{}
+scenario points with MLPerf SLOs and on \nLlmPoints{} points with vLLM services (\S\ref{sec:eval}); a tenant that a policy cannot run
+counts as 0\% SLO attainment. Berth meets SLOs within a few percentage points of running alone (\aggBerthAtt\% against \aggAloneAtt\% on
+average), above every baseline (Figure~\ref{fig:intro}). The baselines that come closest wall off or throttle the best-effort job; Berth keeps
+\thrRatioRange$\times$ their best-effort throughput, about as much as plain time-slicing keeps while it misses
+half of the requests. Beside vLLM services, Berth meets both targets for nearly every request while training
+keeps running, where stock sharing meets almost none.
+
+This paper contributes the observation that the stock time-slicer preempts running kernels and withholds only
+priority (\S\ref{sec:background}); feed control and deadline references, which create that priority from outside with
+a bound on the delay (\S\ref{sec:design}); a fixed short slice on the best-effort context alone, set by rewriting the
+driver's own control call, that bounds what a running kernel costs under feed control (\S\ref{sec:impl}); and an
+evaluation against \nBaselines{} baselines on \nPoints{} scenario and \nLlmPoints{} LLM points (\S\ref{sec:eval}).

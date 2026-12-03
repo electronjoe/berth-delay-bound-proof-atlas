@@ -1,0 +1,103 @@
+\section{Background and Motivation}
+\label{sec:background}
+
+\subsection{How processes share a GPU}
+\label{sec:bg-sharing}
+
+On NVIDIA GPUs, each process has its own context, and the work of a context reaches the GPU through channels that
+belong to one time-slice group (TSG)~\cite{bakita_demystify}. The GPU's runlist scheduler runs one TSG at a time in
+work-conserving round-robin order: a TSG runs until its time slice expires, at which point the scheduler preempts its
+in-progress work and switches to the next TSG with work, or until it runs out of work, which also triggers a
+switch~\cite{bakita_partition}. Kernels of different processes therefore never run at the same time, but a long kernel
+cannot keep another process off the GPU for longer than a slice. We call this temporal sharing the
+\emph{time-slicer}. Four GPU-wide presets (\texttt{nvidia-smi compute-policy -{}-set-timeslice} 0--3)~\cite{nvsmi} set every
+context's slice: in our probes the default and short presets both give about 2~ms, and medium and long make a probe
+wait up to \tsMediumMax{} and \tsLongMax~ms (Table~\ref{tab:tsprobe}). The driver itself sets each context's slice
+through an unprivileged control (\S\ref{sec:design-slice}). GPreempt and gpu\_ext set per-context slices in a modified
+driver~\cite{gpreempt,gpuext}, and XSched's Level~3 preempts a context by zeroing its slice through the same control,
+then restores it~\cite{xsched}; Berth gives the best-effort context alone a fixed short slice, set once by rewriting the
+driver's own call rather than at each preemption, and composes it with feed control.
+
+Under the Multi-Process Service (MPS), the kernels of all clients run concurrently on the streaming multiprocessors
+(SMs) in one shared TSG, so the time-slicer never switches between clients~\cite{bakita_partition}; its client
+priority (only a performance hint to the CUDA driver~\cite{mpsdoc}), thread caps and static SM partitions stop no running block. Multi-Instance GPU (MIG) splits a GPU into up to seven instances~\cite{migdoc}, each owned whether
+used or not.
+
+\subsection{What the time-slicer gives and withholds}
+\label{sec:bg-timeslicer}
+
+Prior work measured 2-ms slices on a consumer GPU~\cite{bakita_demystify}; we characterized our testbed's
+data-center GPU (\S\ref{sec:eval-setup}) from a latency-critical tenant's view. A \emph{hog} process
+runs back-to-back matrix multiplications of 8192$^2$ elements (one \tsHogLong-ms kernel each) or 2048$^2$ elements
+(\tsHogShort~ms each, with a synchronization after each). A \emph{probe} process in another context, at random
+intervals of 20--60~ms, launches a tiny kernel or a 4096$^2$ multiplication and records its completion time
+(Table~\ref{tab:tsprobe}). The 4096$^2$ probe takes \tsRunUninterrupted~ms when it runs uninterrupted on the busy GPU (medium and long slices)
+and \tsRunAlone~ms alone, after the GPU has idled to lower clocks.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\input{figures/tab_tsprobe.tex}
+\caption{Completion time (ms) of a probe kernel while another process keeps the GPU busy, per time-slice setting.
+``Tiny'': a 1,024-element addition; ``none'': the probe alone; \tsNmin--\tsNmax{} probes per row; the GEMM rows omit
+the short setting, which behaves as the default.}
+\label{tab:tsprobe}
+\end{table}
+
+\para{It preempts running kernels.} Against the hog of \tsHogLong-ms kernels, a tiny kernel completes in
+\tsPreemptPfifty~ms at the median, against \tsPingAlone~$\mu$s alone: a switch costs about \tsSwitchCost~ms. The
+scheduler preempts the hog as soon as the probe's context has work, unless the hog's slice is fresh, in which case the
+probe waits out the rest of that slice: the worst case is \tsPreemptMax~ms, one slice plus the switch. The switches cost the hog \tsHogLoss\% of its throughput.
+
+\para{It switches on idle.} Against the \tsHogShort-ms kernels with an idle gap after each, the tiny kernel waits only
+for the hog kernel already running (median \tsIdlePfifty~ms, maximum \tsIdleMax~ms): the time-slicer switches as soon
+as a context goes idle, without waiting for the slice to expire.
+
+\para{Switching on idle cuts both ways.} A ResNet-50 request (batch 8) keeps the GPU busy for only \busyResNet\% of
+its \svcResNet-ms service time; in the gaps between its kernels, a best-effort context with queued work takes the GPU
+for up to a full slice. The time-slicer thus has the preemption a latency-critical tenant needs, for every kernel; what
+defeats it is the other context's queue, which a training framework almost always keeps full. Table~\ref{tab:systems} compares
+what existing systems require and provide.
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\newcommand{\hd}[1]{\rotatebox{60}{\shortstack[l]{#1}}}
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.0}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}l*{9}{c}l@{\hspace{30pt}}}
+ & \hd{App \& framework\\unmodified} & \hd{Closed kernels\\as shipped} & \hd{Stock driver} & \hd{No privileges} & \hd{Preempts\\running kernel} & \hd{Prioritizes\\the request} & \hd{Several LC\\tenants} & \hd{LLM engines\\(per-step)} & \hd{Best-effort\\keeps running} & \hd{In our\\comparison} \\
+\midrule
+Time-slicing & \cmark & \cmark & \cmark & \cmark & \cmark & \xmark & \cmark & \xmark & \cmark & \cmark \\
+MPS variants & \cmark & \cmark & \cmark & \cmark & \xmark & \xmark$^{\mathrm{a}}$ & \cmark & \xmark & \cmark & \cmark \\
+MIG~\cite{migdoc} & \cmark & \cmark & \cmark & \xmark & \xmark & \cmark & \cmark$^{\mathrm{b}}$ & \xmark & \cmark$^{\mathrm{b}}$ & \cmark \\
+TGS~\cite{tgs} & \cmark & \cmark & \cmark & -- & \cmark$^{\mathrm{c}}$ & \cmark & -- & \xmark & \xmark$^{\mathrm{d}}$ & \cmark \\
+XSched~\cite{xsched} & \cmark$^{\mathrm{e}}$ & \cmark & \cmark & \cmark$^{\mathrm{f}}$ & \cmark$^{\mathrm{f}}$ & \cmark & \cmark & -- & \cmark & \cmark \\
+Orion~\cite{orion} & \xmark$^{\mathrm{g}}$ & \cmark & \cmark & -- & \xmark & \cmark & \xmark & \xmark & \cmark & \cmark \\
+Tally~\cite{tally} & \xmark$^{\mathrm{h}}$ & \xmark & -- & -- & \cmark$^{\mathrm{i}}$ & \cmark & \xmark & -- & \cmark & \cmark \\
+LithOS~\cite{lithos} & \cmark & \cmark & -- & -- & \cmark$^{\mathrm{i}}$ & \cmark & \cmark & \xmark$^{\mathrm{j}}$ & \cmark & re-impl.$^{\mathrm{k}}$ \\
+Hummingbird~\cite{hummingbird} & -- & \xmark & \xmark$^{\mathrm{l}}$ & \xmark$^{\mathrm{l}}$ & \cmark$^{\mathrm{i}}$ & \cmark & -- & \cmark & \cmark & -- \\
+MorphX~\cite{morphx} & \xmark & \xmark & -- & -- & \cmark$^{\mathrm{i}}$ & \cmark & -- & \xmark$^{\mathrm{j}}$ & \cmark & built \\
+GPreempt~\cite{gpreempt} & \xmark & \cmark & \xmark & \xmark & \cmark & \cmark & \cmark & -- & \cmark & built \\
+gpu\_ext~\cite{gpuext} & \cmark & \cmark$^{\mathrm{m}}$ & \xmark & \xmark & \cmark & \cmark & \cmark & \xmark$^{\mathrm{j}}$ & \cmark & -- \\
+Green contexts~\cite{greenctx} & \xmark & -- & \cmark & -- & -- & -- & -- & -- & -- & not run \\
+Valve~\cite{valve} & \xmark$^{\mathrm{n}}$ & \cmark & \xmark & \xmark & \cmark & \cmark & -- & \cmark & \cmark$^{\mathrm{o}}$ & -- \\
+\textbf{Berth} & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark & \textbf{(this paper)} \\
+\bottomrule
+\end{tabular*}
+\caption{What protecting a latency-critical (LC) tenant requires and provides, according to each system's paper
+(vendor mechanisms: documentation and our measurements): \cmark{} as stated, \xmark{} the opposite, -- not stated; last
+column: as released (\cmark), re-implemented, built, not run, or -- (not in our comparison) (\S\ref{sec:related}).
+Superscripts mark partial support: $^{\mathrm{a}}$MPS
+priority is only a performance hint to the CUDA driver; $^{\mathrm{b}}$at most seven instances, one needed for the best-effort job;
+$^{\mathrm{c}}$by the stock time-slicer between its separate contexts~\cite{bakita_partition};
+$^{\mathrm{d}}$at a launch rate limited by design; $^{\mathrm{e}}$tenants on non-default streams;
+$^{\mathrm{f}}$Level~3 zeroes the context's slice, unprivileged in our runs; our configuration (\S\ref{sec:eval-setup}) is
+Level~1; $^{\mathrm{g}}$tenants as threads of its
+process; $^{\mathrm{h}}$its own PyTorch build; $^{\mathrm{i}}$at block or split-kernel boundaries; $^{\mathrm{j}}$LLMs
+evaluated without per-step targets; $^{\mathrm{k}}$as TPC quotas (LithOS-like): quotas of texture processing clusters (TPCs) and stealing only (no atomizer,
+right-sizing or frequency scaling); $^{\mathrm{l}}$its memory-offloading module runs on a patched unified-memory (UVM) driver; $^{\mathrm{m}}$device-side
+policies need PTX, CUDA's virtual instruction set; $^{\mathrm{n}}$a patch to the offline engine; $^{\mathrm{o}}$after a cooldown once the online job is
+idle.}
+\label{tab:systems}
+\end{table*}
