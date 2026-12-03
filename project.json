@@ -157,74 +157,292 @@
   "reader": "reader.json",
   "work": {
     "claim:work-in-flight": {
-      "status": "drafted",
+      "status": "closed",
       "basis": "aligned",
       "summary": "Gate 1 statement locked for Statements.WorkInFlightBound (0 defaults, 0 noncomputable constants).",
       "step": "Gate 1 statement-only audit passed; ready to implement separable proof module.",
       "next": "Implement Proofs/WorkInFlightBound.lean and run atlas.py assemble --audit.",
-      "updated": "2026-12-03T08:37:29Z",
+      "updated": "2026-12-03T08:40:56Z",
       "statement_check": {
         "audit": "evidence/gate1/work-in-flight.json",
         "package": "lean",
         "expected": "Statements.WorkInFlightBound"
       },
-      "lean": "lean/Statements/Claims.lean"
+      "lean": "lean/Proofs/WorkInFlight.lean",
+      "assembly": {
+        "package": "lean",
+        "module": "Proofs.WorkInFlight",
+        "declaration": "Proofs.workInFlightBound",
+        "expected": "Statements.WorkInFlightBound",
+        "name": "workInFlightBound",
+        "assumes": [],
+        "statements": [
+          "Statements"
+        ],
+        "routine": [
+          "Routine"
+        ],
+        "statement_modules": [
+          "Statements.Claims"
+        ]
+      },
+      "closure": {
+        "package": "lean",
+        "expected": "Statements.WorkInFlightBound",
+        "declaration": "Assembly.workInFlightBound",
+        "audit": "evidence/assembly-workInFlightBound.json",
+        "correspondence": "Assembled proof for claim:work-in-flight."
+      },
+      "checked_inputs": {
+        "lean/Assembly.lean": "8ac1ec6f378f958b0056fcf256b51947da80123e6dce8fe91c30a773602eb1f0",
+        "lean/AssemblyContract.lean": "9763f84d3a80489d6917e7e98c66e1555a95b102c76da3b3494f8aa03adfbdb4",
+        "lean/Prelude.lean": "766a85aef08265532aa7c3994854f23b15f37d1c0c8830dbe789200eb63df6ef",
+        "lean/Proofs/EngineStepDelay.lean": "063d4da14fe434d94096dbc02a02190c03bdc697f18bacb856bcc183aa957a53",
+        "lean/Proofs/MultiThreadBound.lean": "9e9fbce7513e2a59cfd7de63919df6b2d4dfdf49a337c04d329dff967804f205",
+        "lean/Proofs/RequestDelay.lean": "0792e5079c4ca0880a67895677c88d0c144bfda2432b64b5c1b04070c7418168",
+        "lean/Proofs/StaleQBound.lean": "579f46396391e5766823733adcff3f3ad5ae5e14529e1208174c079914334075",
+        "lean/Proofs/WorkInFlight.lean": "90d10fd7e6bd7bdd8ee2f6d42745b0f249adbf06c11b9838f54c7ef992569fe4",
+        "lean/Routine/BerthHelpers.lean": "5ec934b2e41f2b9f4761b56759888ab25f8298cd4fbdd5f79977cd011b8ba38f",
+        "lean/Statements/BerthModel.lean": "9280c88bac181bc027da8b392ec04fc865a4335a044bad7137f33f2ab492cba5",
+        "lean/Statements/Claims.lean": "954491b3189822230ce685093d75122a7b3fd4d5ab52f80c83bdbde3ffd83e40",
+        "lean/lake-manifest.json": "a396645e91ecd1e939ec7ca7b4a8162d41b3ab2d548ae13f1c41ea5db07d8b60",
+        "lean/lakefile.toml": "4573fd5ae8c7e16ca4934f890411555a6aa5f806ac0815a1c0c5b8d0fd013446",
+        "lean/lean-toolchain": "3aac669c7a910ec2389f4e4f921b605adf6ebf2d1e0c9b9cd0be4d33f3f5db71"
+      },
+      "scope": "Assembled proof for claim:work-in-flight.",
+      "run_log": "evidence/assembly-workInFlightBound.log"
     },
     "claim:request-delay": {
-      "status": "drafted",
+      "status": "closed",
       "basis": "aligned",
       "summary": "Gate 1 statement locked for Statements.RequestDelayBound (0 defaults, 0 noncomputable constants).",
       "step": "Gate 1 statement-only audit passed; ready to implement separable proof module.",
       "next": "Implement Proofs/RequestDelayBound.lean and run atlas.py assemble --audit.",
-      "updated": "2026-12-03T08:37:29Z",
+      "updated": "2026-12-03T08:40:56Z",
       "statement_check": {
         "audit": "evidence/gate1/request-delay.json",
         "package": "lean",
         "expected": "Statements.RequestDelayBound"
       },
-      "lean": "lean/Statements/Claims.lean"
+      "lean": "lean/Proofs/RequestDelay.lean",
+      "assembly": {
+        "package": "lean",
+        "module": "Proofs.RequestDelay",
+        "declaration": "Proofs.requestDelayBound",
+        "expected": "Statements.RequestDelayBound",
+        "name": "requestDelayBound",
+        "assumes": [
+          "Statements.WorkInFlightBound"
+        ],
+        "statements": [
+          "Statements"
+        ],
+        "routine": [
+          "Routine"
+        ],
+        "statement_modules": [
+          "Statements.Claims"
+        ]
+      },
+      "closure": {
+        "package": "lean",
+        "expected": "Statements.RequestDelayBound",
+        "declaration": "Assembly.requestDelayBound",
+        "audit": "evidence/assembly-requestDelayBound.json",
+        "correspondence": "Assembled proof for claim:request-delay."
+      },
+      "checked_inputs": {
+        "lean/Assembly.lean": "8ac1ec6f378f958b0056fcf256b51947da80123e6dce8fe91c30a773602eb1f0",
+        "lean/AssemblyContract.lean": "9763f84d3a80489d6917e7e98c66e1555a95b102c76da3b3494f8aa03adfbdb4",
+        "lean/Prelude.lean": "766a85aef08265532aa7c3994854f23b15f37d1c0c8830dbe789200eb63df6ef",
+        "lean/Proofs/EngineStepDelay.lean": "063d4da14fe434d94096dbc02a02190c03bdc697f18bacb856bcc183aa957a53",
+        "lean/Proofs/MultiThreadBound.lean": "9e9fbce7513e2a59cfd7de63919df6b2d4dfdf49a337c04d329dff967804f205",
+        "lean/Proofs/RequestDelay.lean": "0792e5079c4ca0880a67895677c88d0c144bfda2432b64b5c1b04070c7418168",
+        "lean/Proofs/StaleQBound.lean": "579f46396391e5766823733adcff3f3ad5ae5e14529e1208174c079914334075",
+        "lean/Proofs/WorkInFlight.lean": "90d10fd7e6bd7bdd8ee2f6d42745b0f249adbf06c11b9838f54c7ef992569fe4",
+        "lean/Routine/BerthHelpers.lean": "5ec934b2e41f2b9f4761b56759888ab25f8298cd4fbdd5f79977cd011b8ba38f",
+        "lean/Statements/BerthModel.lean": "9280c88bac181bc027da8b392ec04fc865a4335a044bad7137f33f2ab492cba5",
+        "lean/Statements/Claims.lean": "954491b3189822230ce685093d75122a7b3fd4d5ab52f80c83bdbde3ffd83e40",
+        "lean/lake-manifest.json": "a396645e91ecd1e939ec7ca7b4a8162d41b3ab2d548ae13f1c41ea5db07d8b60",
+        "lean/lakefile.toml": "4573fd5ae8c7e16ca4934f890411555a6aa5f806ac0815a1c0c5b8d0fd013446",
+        "lean/lean-toolchain": "3aac669c7a910ec2389f4e4f921b605adf6ebf2d1e0c9b9cd0be4d33f3f5db71"
+      },
+      "scope": "Assembled proof for claim:request-delay.",
+      "run_log": "evidence/assembly-requestDelayBound.log"
     },
     "claim:engine-step-delay": {
-      "status": "drafted",
+      "status": "closed",
       "basis": "aligned",
       "summary": "Gate 1 statement locked for Statements.EngineStepDelayBound (0 defaults, 0 noncomputable constants).",
       "step": "Gate 1 statement-only audit passed; ready to implement separable proof module.",
       "next": "Implement Proofs/EngineStepDelayBound.lean and run atlas.py assemble --audit.",
-      "updated": "2026-12-03T08:37:29Z",
+      "updated": "2026-12-03T08:40:56Z",
       "statement_check": {
         "audit": "evidence/gate1/engine-step-delay.json",
         "package": "lean",
         "expected": "Statements.EngineStepDelayBound"
       },
-      "lean": "lean/Statements/Claims.lean"
+      "lean": "lean/Proofs/EngineStepDelay.lean",
+      "assembly": {
+        "package": "lean",
+        "module": "Proofs.EngineStepDelay",
+        "declaration": "Proofs.engineStepDelayBound",
+        "expected": "Statements.EngineStepDelayBound",
+        "name": "engineStepDelayBound",
+        "assumes": [
+          "Statements.WorkInFlightBound"
+        ],
+        "statements": [
+          "Statements"
+        ],
+        "routine": [
+          "Routine"
+        ],
+        "statement_modules": [
+          "Statements.Claims"
+        ]
+      },
+      "closure": {
+        "package": "lean",
+        "expected": "Statements.EngineStepDelayBound",
+        "declaration": "Assembly.engineStepDelayBound",
+        "audit": "evidence/assembly-engineStepDelayBound.json",
+        "correspondence": "Assembled proof for claim:engine-step-delay."
+      },
+      "checked_inputs": {
+        "lean/Assembly.lean": "8ac1ec6f378f958b0056fcf256b51947da80123e6dce8fe91c30a773602eb1f0",
+        "lean/AssemblyContract.lean": "9763f84d3a80489d6917e7e98c66e1555a95b102c76da3b3494f8aa03adfbdb4",
+        "lean/Prelude.lean": "766a85aef08265532aa7c3994854f23b15f37d1c0c8830dbe789200eb63df6ef",
+        "lean/Proofs/EngineStepDelay.lean": "063d4da14fe434d94096dbc02a02190c03bdc697f18bacb856bcc183aa957a53",
+        "lean/Proofs/MultiThreadBound.lean": "9e9fbce7513e2a59cfd7de63919df6b2d4dfdf49a337c04d329dff967804f205",
+        "lean/Proofs/RequestDelay.lean": "0792e5079c4ca0880a67895677c88d0c144bfda2432b64b5c1b04070c7418168",
+        "lean/Proofs/StaleQBound.lean": "579f46396391e5766823733adcff3f3ad5ae5e14529e1208174c079914334075",
+        "lean/Proofs/WorkInFlight.lean": "90d10fd7e6bd7bdd8ee2f6d42745b0f249adbf06c11b9838f54c7ef992569fe4",
+        "lean/Routine/BerthHelpers.lean": "5ec934b2e41f2b9f4761b56759888ab25f8298cd4fbdd5f79977cd011b8ba38f",
+        "lean/Statements/BerthModel.lean": "9280c88bac181bc027da8b392ec04fc865a4335a044bad7137f33f2ab492cba5",
+        "lean/Statements/Claims.lean": "954491b3189822230ce685093d75122a7b3fd4d5ab52f80c83bdbde3ffd83e40",
+        "lean/lake-manifest.json": "a396645e91ecd1e939ec7ca7b4a8162d41b3ab2d548ae13f1c41ea5db07d8b60",
+        "lean/lakefile.toml": "4573fd5ae8c7e16ca4934f890411555a6aa5f806ac0815a1c0c5b8d0fd013446",
+        "lean/lean-toolchain": "3aac669c7a910ec2389f4e4f921b605adf6ebf2d1e0c9b9cd0be4d33f3f5db71"
+      },
+      "scope": "Assembled proof for claim:engine-step-delay.",
+      "run_log": "evidence/assembly-engineStepDelayBound.log"
     },
     "claim:stale-q-bound": {
-      "status": "drafted",
+      "status": "closed",
       "basis": "aligned",
       "summary": "Gate 1 statement locked for Statements.StaleQOverrunBound (0 defaults, 0 noncomputable constants).",
       "step": "Gate 1 statement-only audit passed; ready to implement separable proof module.",
       "next": "Implement Proofs/StaleQOverrunBound.lean and run atlas.py assemble --audit.",
-      "updated": "2026-12-03T08:37:29Z",
+      "updated": "2026-12-03T08:40:56Z",
       "statement_check": {
         "audit": "evidence/gate1/stale-q-bound.json",
         "package": "lean",
         "expected": "Statements.StaleQOverrunBound"
       },
-      "lean": "lean/Statements/Claims.lean"
+      "lean": "lean/Proofs/StaleQBound.lean",
+      "assembly": {
+        "package": "lean",
+        "module": "Proofs.StaleQBound",
+        "declaration": "Proofs.staleQOverrunBound",
+        "expected": "Statements.StaleQOverrunBound",
+        "name": "staleQOverrunBound",
+        "assumes": [
+          "Statements.WorkInFlightBound"
+        ],
+        "statements": [
+          "Statements"
+        ],
+        "routine": [
+          "Routine"
+        ],
+        "statement_modules": [
+          "Statements.Claims"
+        ]
+      },
+      "closure": {
+        "package": "lean",
+        "expected": "Statements.StaleQOverrunBound",
+        "declaration": "Assembly.staleQOverrunBound",
+        "audit": "evidence/assembly-staleQOverrunBound.json",
+        "correspondence": "Assembled proof for claim:stale-q-bound."
+      },
+      "checked_inputs": {
+        "lean/Assembly.lean": "8ac1ec6f378f958b0056fcf256b51947da80123e6dce8fe91c30a773602eb1f0",
+        "lean/AssemblyContract.lean": "9763f84d3a80489d6917e7e98c66e1555a95b102c76da3b3494f8aa03adfbdb4",
+        "lean/Prelude.lean": "766a85aef08265532aa7c3994854f23b15f37d1c0c8830dbe789200eb63df6ef",
+        "lean/Proofs/EngineStepDelay.lean": "063d4da14fe434d94096dbc02a02190c03bdc697f18bacb856bcc183aa957a53",
+        "lean/Proofs/MultiThreadBound.lean": "9e9fbce7513e2a59cfd7de63919df6b2d4dfdf49a337c04d329dff967804f205",
+        "lean/Proofs/RequestDelay.lean": "0792e5079c4ca0880a67895677c88d0c144bfda2432b64b5c1b04070c7418168",
+        "lean/Proofs/StaleQBound.lean": "579f46396391e5766823733adcff3f3ad5ae5e14529e1208174c079914334075",
+        "lean/Proofs/WorkInFlight.lean": "90d10fd7e6bd7bdd8ee2f6d42745b0f249adbf06c11b9838f54c7ef992569fe4",
+        "lean/Routine/BerthHelpers.lean": "5ec934b2e41f2b9f4761b56759888ab25f8298cd4fbdd5f79977cd011b8ba38f",
+        "lean/Statements/BerthModel.lean": "9280c88bac181bc027da8b392ec04fc865a4335a044bad7137f33f2ab492cba5",
+        "lean/Statements/Claims.lean": "954491b3189822230ce685093d75122a7b3fd4d5ab52f80c83bdbde3ffd83e40",
+        "lean/lake-manifest.json": "a396645e91ecd1e939ec7ca7b4a8162d41b3ab2d548ae13f1c41ea5db07d8b60",
+        "lean/lakefile.toml": "4573fd5ae8c7e16ca4934f890411555a6aa5f806ac0815a1c0c5b8d0fd013446",
+        "lean/lean-toolchain": "3aac669c7a910ec2389f4e4f921b605adf6ebf2d1e0c9b9cd0be4d33f3f5db71"
+      },
+      "scope": "Assembled proof for claim:stale-q-bound.",
+      "run_log": "evidence/assembly-staleQOverrunBound.log"
     },
     "claim:multithread-bound": {
-      "status": "drafted",
+      "status": "closed",
       "basis": "aligned",
       "summary": "Gate 1 statement locked for Statements.MultiThreadWorkBound (0 defaults, 0 noncomputable constants).",
       "step": "Gate 1 statement-only audit passed; ready to implement separable proof module.",
       "next": "Implement Proofs/MultiThreadWorkBound.lean and run atlas.py assemble --audit.",
-      "updated": "2026-12-03T08:37:29Z",
+      "updated": "2026-12-03T08:40:56Z",
       "statement_check": {
         "audit": "evidence/gate1/multithread-bound.json",
         "package": "lean",
         "expected": "Statements.MultiThreadWorkBound"
       },
-      "lean": "lean/Statements/Claims.lean"
+      "lean": "lean/Proofs/MultiThreadBound.lean",
+      "assembly": {
+        "package": "lean",
+        "module": "Proofs.MultiThreadBound",
+        "declaration": "Proofs.multiThreadWorkBound",
+        "expected": "Statements.MultiThreadWorkBound",
+        "name": "multiThreadWorkBound",
+        "assumes": [
+          "Statements.WorkInFlightBound"
+        ],
+        "statements": [
+          "Statements"
+        ],
+        "routine": [
+          "Routine"
+        ],
+        "statement_modules": [
+          "Statements.Claims"
+        ]
+      },
+      "closure": {
+        "package": "lean",
+        "expected": "Statements.MultiThreadWorkBound",
+        "declaration": "Assembly.multiThreadWorkBound",
+        "audit": "evidence/assembly-multiThreadWorkBound.json",
+        "correspondence": "Assembled proof for claim:multithread-bound."
+      },
+      "checked_inputs": {
+        "lean/Assembly.lean": "8ac1ec6f378f958b0056fcf256b51947da80123e6dce8fe91c30a773602eb1f0",
+        "lean/AssemblyContract.lean": "9763f84d3a80489d6917e7e98c66e1555a95b102c76da3b3494f8aa03adfbdb4",
+        "lean/Prelude.lean": "766a85aef08265532aa7c3994854f23b15f37d1c0c8830dbe789200eb63df6ef",
+        "lean/Proofs/EngineStepDelay.lean": "063d4da14fe434d94096dbc02a02190c03bdc697f18bacb856bcc183aa957a53",
+        "lean/Proofs/MultiThreadBound.lean": "9e9fbce7513e2a59cfd7de63919df6b2d4dfdf49a337c04d329dff967804f205",
+        "lean/Proofs/RequestDelay.lean": "0792e5079c4ca0880a67895677c88d0c144bfda2432b64b5c1b04070c7418168",
+        "lean/Proofs/StaleQBound.lean": "579f46396391e5766823733adcff3f3ad5ae5e14529e1208174c079914334075",
+        "lean/Proofs/WorkInFlight.lean": "90d10fd7e6bd7bdd8ee2f6d42745b0f249adbf06c11b9838f54c7ef992569fe4",
+        "lean/Routine/BerthHelpers.lean": "5ec934b2e41f2b9f4761b56759888ab25f8298cd4fbdd5f79977cd011b8ba38f",
+        "lean/Statements/BerthModel.lean": "9280c88bac181bc027da8b392ec04fc865a4335a044bad7137f33f2ab492cba5",
+        "lean/Statements/Claims.lean": "954491b3189822230ce685093d75122a7b3fd4d5ab52f80c83bdbde3ffd83e40",
+        "lean/lake-manifest.json": "a396645e91ecd1e939ec7ca7b4a8162d41b3ab2d548ae13f1c41ea5db07d8b60",
+        "lean/lakefile.toml": "4573fd5ae8c7e16ca4934f890411555a6aa5f806ac0815a1c0c5b8d0fd013446",
+        "lean/lean-toolchain": "3aac669c7a910ec2389f4e4f921b605adf6ebf2d1e0c9b9cd0be4d33f3f5db71"
+      },
+      "scope": "Assembled proof for claim:multithread-bound.",
+      "run_log": "evidence/assembly-multiThreadWorkBound.log"
     }
   }
 }

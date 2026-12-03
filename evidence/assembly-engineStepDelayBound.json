@@ -1,0 +1,442 @@
+{
+  "declaration": "Assembly.engineStepDelayBound",
+  "contract": "AssemblyContract.lean",
+  "expected": "Statements.EngineStepDelayBound",
+  "toolchain": "leanprover/lean4:v4.33.1",
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "axiom_profile": "Standard classical axioms (Classical.choice, Quot.sound, propext)",
+  "external_packages": [
+    {
+      "name": "aesop",
+      "rev": "3448c0bcc5ce01b2d1546e483ec3620e32df3d0e",
+      "direct": false,
+      "third_party": false,
+      "url": "https://github.com/leanprover-community/aesop"
+    },
+    {
+      "name": "batteries",
+      "rev": "4488d40d070b9700d4d5a6aa342f0d40c31b2a2d",
+      "direct": false,
+      "third_party": false,
+      "url": "https://github.com/leanprover-community/batteries"
+    },
+    {
+      "name": "Cli",
+      "rev": "6130a47896ce867c6a4a55373441e59e565bad0f",
+      "direct": false,
+      "third_party": false,
+      "url": "https://github.com/leanprover/lean4-cli"
+    },
+    {
+      "name": "importGraph",
+      "rev": "16f02aa7642864af59f1ff0e384a015994db9118",
+      "direct": false,
+      "third_party": false,
+      "url": "https://github.com/leanprover-community/import-graph"
+    },
+    {
+      "name": "LeanSearchClient",
+      "rev": "5f4d51b81cbd3f6b32b156bfad9056621a040404",
+      "direct": false,
+      "third_party": false,
+      "url": "https://github.com/leanprover-community/LeanSearchClient"
+    },
+    {
+      "name": "mathlib",
+      "rev": "0df444a360eaa60ab8c11dca51a86af692955474",
+      "direct": true,
+      "third_party": false,
+      "url": "https://github.com/leanprover-community/mathlib4.git"
+    },
+    {
+      "name": "plausible",
+      "rev": "b7eb3304aeae834b12dda98993a37f6a41f6f0bb",
+      "direct": false,
+      "third_party": false,
+      "url": "https://github.com/leanprover-community/plausible"
+    },
+    {
+      "name": "proofwidgets",
+      "rev": "4be2e3d5087eeb272cf5a8853b8f9dd025ef5957",
+      "direct": false,
+      "third_party": false,
+      "url": "https://github.com/leanprover-community/ProofWidgets4"
+    },
+    {
+      "name": "Qq",
+      "rev": "92c15be17b7caf78c2ad767ec40f89052d908d81",
+      "direct": false,
+      "third_party": false,
+      "url": "https://github.com/leanprover-community/quote4"
+    }
+  ],
+  "theorem_info": true,
+  "targets": [
+    "Assembly"
+  ],
+  "input_scope": "module-closure",
+  "checked_inputs": {
+    "Assembly.lean": "8ac1ec6f378f958b0056fcf256b51947da80123e6dce8fe91c30a773602eb1f0",
+    "AssemblyContract.lean": "9763f84d3a80489d6917e7e98c66e1555a95b102c76da3b3494f8aa03adfbdb4",
+    "Prelude.lean": "766a85aef08265532aa7c3994854f23b15f37d1c0c8830dbe789200eb63df6ef",
+    "Proofs/EngineStepDelay.lean": "063d4da14fe434d94096dbc02a02190c03bdc697f18bacb856bcc183aa957a53",
+    "Proofs/MultiThreadBound.lean": "9e9fbce7513e2a59cfd7de63919df6b2d4dfdf49a337c04d329dff967804f205",
+    "Proofs/RequestDelay.lean": "0792e5079c4ca0880a67895677c88d0c144bfda2432b64b5c1b04070c7418168",
+    "Proofs/StaleQBound.lean": "579f46396391e5766823733adcff3f3ad5ae5e14529e1208174c079914334075",
+    "Proofs/WorkInFlight.lean": "90d10fd7e6bd7bdd8ee2f6d42745b0f249adbf06c11b9838f54c7ef992569fe4",
+    "Routine/BerthHelpers.lean": "5ec934b2e41f2b9f4761b56759888ab25f8298cd4fbdd5f79977cd011b8ba38f",
+    "Statements/BerthModel.lean": "9280c88bac181bc027da8b392ec04fc865a4335a044bad7137f33f2ab492cba5",
+    "Statements/Claims.lean": "954491b3189822230ce685093d75122a7b3fd4d5ab52f80c83bdbde3ffd83e40",
+    "lake-manifest.json": "a396645e91ecd1e939ec7ca7b4a8162d41b3ab2d548ae13f1c41ea5db07d8b60",
+    "lakefile.toml": "4573fd5ae8c7e16ca4934f890411555a6aa5f806ac0815a1c0c5b8d0fd013446",
+    "lean-toolchain": "3aac669c7a910ec2389f4e4f921b605adf6ebf2d1e0c9b9cd0be4d33f3f5db71"
+  },
+  "checked_lean_loc": 244,
+  "statements": [
+    "Statements"
+  ],
+  "hygiene": {
+    "checked": true,
+    "statements_checked": true
+  },
+  "lean_output": "'Assembly.engineStepDelayBound' depends on axioms: [propext, Classical.choice, Quot.sound]\nPROOF-ATLAS-DECL-KIND theorem",
+  "routine": [
+    "Routine.BerthHelpers"
+  ],
+  "used_local_theorems": [
+    "Assembly.workInFlightBound",
+    "Berth.ValidTurnSchedule.switch_le_cost",
+    "Berth.ValidTurnSchedule.total_work_le",
+    "Berth.ValidTurnSchedule.work_le_slice",
+    "Proofs.engineStepDelayBound",
+    "Proofs.workInFlightBound",
+    "Routine.list_sum_map_add",
+    "Routine.list_sum_map_le_length_mul",
+    "Routine.max_zero_max_add_sub",
+    "Routine.max_zero_sub_antitone",
+    "Routine.sum_update_max_zero",
+    "_private.Proofs.WorkInFlight.0.Proofs.totalSharedWork_antitone",
+    "_private.Proofs.WorkInFlight.0.Proofs.totalSharedWork_updateSlot"
+  ],
+  "used_local_statements": [
+    "Berth.SlackAdmitted",
+    "Berth.ValidSharedFeedTrace",
+    "Berth.ValidTurnSchedule",
+    "Statements.WorkInFlightBound"
+  ],
+  "reachable_local_defs": 22,
+  "reachable_local_theorems": 13,
+  "statement": {
+    "expected": "Statements.EngineStepDelayBound",
+    "sha256": "cc1550007ad1d6cfb25ee55e942afe27484a2d1ebc62c1c53a440af22495fd21",
+    "constants": [
+      {
+        "name": "Berth.ContextTurn",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          63,
+          67
+        ],
+        "sha256": "687db703d8245ef0b98577b38c60fd819dc3e86a1274a8ce9c09cffb4c5d7e42",
+        "noncomputable": false,
+        "pp_no_notation": "Type"
+      },
+      {
+        "name": "Berth.ContextTurn.beWork",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          66,
+          66
+        ],
+        "sha256": "44f80ec0040142ff3f4767f61638158ff6be0b01795c5c1ed44402219ceb53ca",
+        "noncomputable": false,
+        "pp_no_notation": "Berth.ContextTurn \u2192 Real := fun self => self.1"
+      },
+      {
+        "name": "Berth.ContextTurn.mk",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          65,
+          65
+        ],
+        "sha256": "18b88dca02359e793ce623d91065dde4021697de86489aa240a7c961033d2d0d",
+        "noncomputable": false,
+        "pp_no_notation": "Real \u2192 Real \u2192 Berth.ContextTurn"
+      },
+      {
+        "name": "Berth.ContextTurn.switchCost",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          67,
+          67
+        ],
+        "sha256": "9d0bbce1453d003331de4102189d7f7a90679a8a23a4984e6a716bde7ee71876",
+        "noncomputable": false,
+        "pp_no_notation": "Berth.ContextTurn \u2192 Real := fun self => self.2"
+      },
+      {
+        "name": "Berth.Launch",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          5,
+          9
+        ],
+        "sha256": "687db703d8245ef0b98577b38c60fd819dc3e86a1274a8ce9c09cffb4c5d7e42",
+        "noncomputable": false,
+        "pp_no_notation": "Type"
+      },
+      {
+        "name": "Berth.Launch.duration",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          9,
+          9
+        ],
+        "sha256": "017eaa45f0bd02509fa8d1d8210f3f26cbf846f09fafb27800a06e4c3c79ad14",
+        "noncomputable": false,
+        "pp_no_notation": "Berth.Launch \u2192 Real := fun self => self.2"
+      },
+      {
+        "name": "Berth.Launch.launchTime",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          8,
+          8
+        ],
+        "sha256": "247c16a8fd899fae7f8dc0c1ee9589cce35a53a665225a04ae1b64e88767a4ee",
+        "noncomputable": false,
+        "pp_no_notation": "Berth.Launch \u2192 Real := fun self => self.1"
+      },
+      {
+        "name": "Berth.Launch.mk",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          7,
+          7
+        ],
+        "sha256": "456d685d55573791f57e9ed8d52421d47c8b05b0987304e4bfdf163f67c30519",
+        "noncomputable": false,
+        "pp_no_notation": "Real \u2192 Real \u2192 Berth.Launch"
+      },
+      {
+        "name": "Berth.SharedLaunch",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          21,
+          25
+        ],
+        "sha256": "ab3921c508cb5ac69196afe5aabca615e889146a1707f11542cdf48c8a491259",
+        "noncomputable": false,
+        "pp_no_notation": "Nat \u2192 Type"
+      },
+      {
+        "name": "Berth.SharedLaunch.ev",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          25,
+          25
+        ],
+        "sha256": "68ca8fe539af7f42b6af0331e01fad7f9b8ad2c6f1ea572b9997a757ffc1b41f",
+        "noncomputable": false,
+        "pp_no_notation": "{p : Nat} \u2192 Berth.SharedLaunch p \u2192 Berth.Launch := fun p self => self.2"
+      },
+      {
+        "name": "Berth.SharedLaunch.mk",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          23,
+          23
+        ],
+        "sha256": "c8a685c640c89e72a8e970eb15c38536d2fef5d3470db7026d1ba1dcbd921dae",
+        "noncomputable": false,
+        "pp_no_notation": "{p : Nat} \u2192 Fin p \u2192 Berth.Launch \u2192 Berth.SharedLaunch p"
+      },
+      {
+        "name": "Berth.SharedLaunch.proc",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          24,
+          24
+        ],
+        "sha256": "394149316e705369a9b0a95e9682ddd7f69520c19d73d1e82da2c628325741c5",
+        "noncomputable": false,
+        "pp_no_notation": "{p : Nat} \u2192 Berth.SharedLaunch p \u2192 Fin p := fun p self => self.1"
+      },
+      {
+        "name": "Berth.SlackAdmitted",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          93,
+          96
+        ],
+        "sha256": "ee9b4b3e8ff689f1ed425ef1b7388bfc50dde3bff6892e0558dde12220a9f066",
+        "noncomputable": false,
+        "pp_no_notation": "{p : Nat} \u2192 Real \u2192 Real \u2192 Real \u2192 List (Berth.SharedLaunch p) \u2192 Prop := fun {p} f c needByTime trace =>\n  \u2200 (sl : Berth.SharedLaunch p), Membership.mem trace sl \u2192 LT.lt (HAdd.hAdd (HAdd.hAdd sl.ev.launchTime f) c) needByTime"
+      },
+      {
+        "name": "Berth.ValidSharedFeedTrace",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          42,
+          61
+        ],
+        "sha256": "049c9160960ce816a0460f680c743755a6a173aa1bbb27fbd192e722e1066bcf",
+        "noncomputable": false,
+        "pp_no_notation": "{p : Nat} \u2192 Real \u2192 Real \u2192 Real \u2192 Real \u2192 (Fin p \u2192 Real) \u2192 List (Berth.SharedLaunch p) \u2192 Prop"
+      },
+      {
+        "name": "Berth.ValidSharedFeedTrace.cons",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          54,
+          61
+        ],
+        "sha256": "0563de2011ccaab532b1aeee16cb3c92a4b4d0fb7d675d3a015d143cf016c4d1",
+        "noncomputable": false,
+        "pp_no_notation": "\u2200 {p : Nat} {f kMax tReq tPrev : Real} {slot : Fin p \u2192 Real} {sl : Berth.SharedLaunch p}\n  {rest : List (Berth.SharedLaunch p)},\n  LE.le tPrev sl.ev.launchTime \u2192\n    LE.le sl.ev.launchTime tReq \u2192\n      LE.le 0 sl.ev.duration \u2192\n        LE.le sl.ev.duration kMax \u2192\n          LE.le (Berth.totalSharedWork slot sl.ev.launchTime) f \u2192\n            Berth.ValidSharedFeedTrace f kMax tReq sl.ev.launchTime (Berth.updateSlot slot sl) rest \u2192\n              Berth.ValidSharedFeedTrace f kMax tReq tPrev slot (List.cons sl rest)"
+      },
+      {
+        "name": "Berth.ValidSharedFeedTrace.nil",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          51,
+          53
+        ],
+        "sha256": "400b43b4ec77e84a7de79bf40cf0e8d5d726aa08c7c0304363ed5ba374e8bd8e",
+        "noncomputable": false,
+        "pp_no_notation": "\u2200 {p : Nat} {f kMax tReq tPrev : Real} {slot : Fin p \u2192 Real},\n  LE.le tPrev tReq \u2192 Berth.ValidSharedFeedTrace f kMax tReq tPrev slot List.nil"
+      },
+      {
+        "name": "Berth.ValidTurnSchedule",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          69,
+          80
+        ],
+        "sha256": "3feda2befca822cb7370f458da7b01836ad5c39627e8b33267cdc44c2c33718d",
+        "noncomputable": false,
+        "pp_no_notation": "Real \u2192 Real \u2192 Real \u2192 List Berth.ContextTurn \u2192 Prop"
+      },
+      {
+        "name": "Berth.ValidTurnSchedule.mk",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          75,
+          75
+        ],
+        "sha256": "33eddf99ae90eff2b0d3b8ad634d21528dae1fc64d26d1002d2ccf1cf25c6a10",
+        "noncomputable": false,
+        "pp_no_notation": "\u2200 {s cS W : Real} {turns : List Berth.ContextTurn},\n  (\u2200 (\u03c4 : Berth.ContextTurn), Membership.mem turns \u03c4 \u2192 LE.le 0 \u03c4.beWork) \u2192\n    (\u2200 (\u03c4 : Berth.ContextTurn), Membership.mem turns \u03c4 \u2192 LE.le \u03c4.beWork s) \u2192\n      (\u2200 (\u03c4 : Berth.ContextTurn), Membership.mem turns \u03c4 \u2192 LE.le 0 \u03c4.switchCost) \u2192\n        (\u2200 (\u03c4 : Berth.ContextTurn), Membership.mem turns \u03c4 \u2192 LE.le \u03c4.switchCost cS) \u2192\n          LE.le (List.map Berth.ContextTurn.beWork turns).sum W \u2192 Berth.ValidTurnSchedule s cS W turns"
+      },
+      {
+        "name": "Berth.applySharedTrace",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          37,
+          40
+        ],
+        "sha256": "817040a947f425941775b839e32e127cbe5d28f9f9b0ee246b22400843a3b4da",
+        "noncomputable": false,
+        "pp_no_notation": "{p : Nat} \u2192 (Fin p \u2192 Real) \u2192 List (Berth.SharedLaunch p) \u2192 Fin p \u2192 Real := fun {p} slot x => List.brecOn (motive := fun x => (Fin p \u2192 Real) \u2192 Fin p \u2192 Real) x Berth.applySharedTrace._f slot"
+      },
+      {
+        "name": "Berth.applySharedTrace._f",
+        "file": "Statements/BerthModel.lean",
+        "lines": null,
+        "sha256": "711227350dbe3281ac51e5c88d7331ed7454301b7c6630f1384b0969a526d6d7",
+        "noncomputable": false,
+        "pp_no_notation": "{p : Nat} \u2192\n  (x : List (Berth.SharedLaunch p)) \u2192\n    List.below (motive := fun x => (Fin p \u2192 Real) \u2192 Fin p \u2192 Real) x \u2192 (Fin p \u2192 Real) \u2192 Fin p \u2192 Real := fun {p} x f slot =>\n  Berth.applySharedTrace.match_1\n    (fun x => List.below (motive := fun x => (Fin p \u2192 Real) \u2192 Fin p \u2192 Real) x \u2192 Fin p \u2192 Real) x (fun _ x => slot)\n    (fun sl rest x => x.1 (Berth.updateSlot slot sl)) f"
+      },
+      {
+        "name": "Berth.applySharedTrace.match_1",
+        "file": "Statements/BerthModel.lean",
+        "lines": null,
+        "sha256": "f4c130f05eda3ddc6c4e603ff77815c3b9fa7e25333e7ca1f2e484b6ee006415",
+        "noncomputable": false,
+        "pp_no_notation": "{p : Nat} \u2192\n  (motive : List (Berth.SharedLaunch p) \u2192 Sort u_1) \u2192\n    (x : List (Berth.SharedLaunch p)) \u2192\n      (Unit \u2192 motive List.nil) \u2192\n        ((sl : Berth.SharedLaunch p) \u2192 (rest : List (Berth.SharedLaunch p)) \u2192 motive (List.cons sl rest)) \u2192 motive x := fun {p} motive x h_1 h_2 => List.casesOn x (h_1 Unit.unit) fun head tail => h_2 head tail"
+      },
+      {
+        "name": "Berth.needBy",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          87,
+          91
+        ],
+        "sha256": "abc25687f0cef438e40e0b740a61b2785709492d857e5910d3607c2ea94a9704",
+        "noncomputable": false,
+        "pp_no_notation": "Real \u2192 Real \u2192 Real \u2192 Real \u2192 Real := fun b D r g => HSub.hSub (HSub.hSub (HAdd.hAdd b D) r) g"
+      },
+      {
+        "name": "Berth.nextQueueEnd",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          11,
+          14
+        ],
+        "sha256": "8b8f6ebb571520c7e474effe473d293d89230a12b738b72e81e2df6c1220ecf3",
+        "noncomputable": false,
+        "pp_no_notation": "Real \u2192 Berth.Launch \u2192 Real := fun q ev => HAdd.hAdd (max ev.launchTime q) ev.duration"
+      },
+      {
+        "name": "Berth.queuedWork",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          16,
+          19
+        ],
+        "sha256": "4ec6ced8489ca3cdd89aea657c45b020ad871f8e0bc2d11f82880695bcd01b6d",
+        "noncomputable": false,
+        "pp_no_notation": "Real \u2192 Real \u2192 Real := fun q t => max 0 (HSub.hSub q t)"
+      },
+      {
+        "name": "Berth.totalDelay",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          82,
+          85
+        ],
+        "sha256": "f0f9f0cb9b34f0450a8d551d0b49ccdd84b7c0abbca790c2d4cac5b948ad0568",
+        "noncomputable": false,
+        "pp_no_notation": "List Berth.ContextTurn \u2192 Real := fun turns => (List.map (fun \u03c4 => HAdd.hAdd \u03c4.beWork \u03c4.switchCost) turns).sum"
+      },
+      {
+        "name": "Berth.totalSharedWork",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          27,
+          30
+        ],
+        "sha256": "e6c449c3d8be8a8cdea732c9df7c2512243833ae6bf0d5d409cfc1bc325a4683",
+        "noncomputable": false,
+        "pp_no_notation": "{p : Nat} \u2192 (Fin p \u2192 Real) \u2192 Real \u2192 Real := fun {p} slot t => Finset.univ.sum fun i => Berth.queuedWork (slot i) t"
+      },
+      {
+        "name": "Berth.updateSlot",
+        "file": "Statements/BerthModel.lean",
+        "lines": [
+          32,
+          35
+        ],
+        "sha256": "3fe6ed802a40fc7af128ea571f00e60bf94ada2220553e1d5b23c80f00f99b2c",
+        "noncomputable": false,
+        "pp_no_notation": "{p : Nat} \u2192 (Fin p \u2192 Real) \u2192 Berth.SharedLaunch p \u2192 Fin p \u2192 Real := fun {p} slot sl j => ite (Eq j sl.proc) (Berth.nextQueueEnd (slot sl.proc) sl.ev) (slot j)"
+      },
+      {
+        "name": "Statements.EngineStepDelayBound",
+        "file": "Statements/Claims.lean",
+        "lines": [
+          43,
+          69
+        ],
+        "sha256": "60fbaa07268b2015d651758a7113970c87673bd626430d8f281380919caf4219",
+        "noncomputable": false,
+        "pp_no_notation": "Prop := \u2200 (p : Nat) (f kMax sD cS c b D r rActual g tPrev tClose : Real) (slot : Fin p \u2192 Real)\n  (trace : List (Berth.SharedLaunch p)) (turns : List Berth.ContextTurn),\n  LE.le 0 f \u2192\n    LE.le 0 kMax \u2192\n      LE.le 0 sD \u2192\n        LE.le 0 cS \u2192\n          LE.le (Berth.totalSharedWork slot tPrev) (HAdd.hAdd f kMax) \u2192\n            Berth.ValidSharedFeedTrace f kMax tClose tPrev slot trace \u2192\n              Berth.SlackAdmitted f c (Berth.needBy b D r g) trace \u2192\n                LE.le tClose (Berth.needBy b D r g) \u2192\n                  Berth.ValidTurnSchedule sD cS (Berth.totalSharedWork (Berth.applySharedTrace slot trace) tClose)\n                      turns \u2192\n                    And\n                      (LE.le (Berth.totalDelay turns)\n                        (HAdd.hAdd (min (HAdd.hAdd f kMax) (HMul.hMul (\u2191turns.length) sD))\n                          (HMul.hMul (\u2191turns.length) cS)))\n                      (LE.le\n                          (HAdd.hAdd (min (HAdd.hAdd f kMax) (HMul.hMul (\u2191turns.length) sD))\n                            (HMul.hMul (\u2191turns.length) cS))\n                          g \u2192\n                        LE.le rActual r \u2192\n                          LE.le (HAdd.hAdd (HAdd.hAdd tClose rActual) (Berth.totalDelay turns)) (HAdd.hAdd b D))"
+      }
+    ]
+  },
+  "defaults": []
+}
