@@ -155,5 +155,76 @@
     "lean_ci_level": "paranoid"
   },
   "reader": "reader.json",
-  "work": {}
+  "work": {
+    "claim:work-in-flight": {
+      "status": "drafted",
+      "basis": "aligned",
+      "summary": "Gate 1 statement locked for Statements.WorkInFlightBound (0 defaults, 0 noncomputable constants).",
+      "step": "Gate 1 statement-only audit passed; ready to implement separable proof module.",
+      "next": "Implement Proofs/WorkInFlightBound.lean and run atlas.py assemble --audit.",
+      "updated": "2026-12-03T08:37:29Z",
+      "statement_check": {
+        "audit": "evidence/gate1/work-in-flight.json",
+        "package": "lean",
+        "expected": "Statements.WorkInFlightBound"
+      },
+      "lean": "lean/Statements/Claims.lean"
+    },
+    "claim:request-delay": {
+      "status": "drafted",
+      "basis": "aligned",
+      "summary": "Gate 1 statement locked for Statements.RequestDelayBound (0 defaults, 0 noncomputable constants).",
+      "step": "Gate 1 statement-only audit passed; ready to implement separable proof module.",
+      "next": "Implement Proofs/RequestDelayBound.lean and run atlas.py assemble --audit.",
+      "updated": "2026-12-03T08:37:29Z",
+      "statement_check": {
+        "audit": "evidence/gate1/request-delay.json",
+        "package": "lean",
+        "expected": "Statements.RequestDelayBound"
+      },
+      "lean": "lean/Statements/Claims.lean"
+    },
+    "claim:engine-step-delay": {
+      "status": "drafted",
+      "basis": "aligned",
+      "summary": "Gate 1 statement locked for Statements.EngineStepDelayBound (0 defaults, 0 noncomputable constants).",
+      "step": "Gate 1 statement-only audit passed; ready to implement separable proof module.",
+      "next": "Implement Proofs/EngineStepDelayBound.lean and run atlas.py assemble --audit.",
+      "updated": "2026-12-03T08:37:29Z",
+      "statement_check": {
+        "audit": "evidence/gate1/engine-step-delay.json",
+        "package": "lean",
+        "expected": "Statements.EngineStepDelayBound"
+      },
+      "lean": "lean/Statements/Claims.lean"
+    },
+    "claim:stale-q-bound": {
+      "status": "drafted",
+      "basis": "aligned",
+      "summary": "Gate 1 statement locked for Statements.StaleQOverrunBound (0 defaults, 0 noncomputable constants).",
+      "step": "Gate 1 statement-only audit passed; ready to implement separable proof module.",
+      "next": "Implement Proofs/StaleQOverrunBound.lean and run atlas.py assemble --audit.",
+      "updated": "2026-12-03T08:37:29Z",
+      "statement_check": {
+        "audit": "evidence/gate1/stale-q-bound.json",
+        "package": "lean",
+        "expected": "Statements.StaleQOverrunBound"
+      },
+      "lean": "lean/Statements/Claims.lean"
+    },
+    "claim:multithread-bound": {
+      "status": "drafted",
+      "basis": "aligned",
+      "summary": "Gate 1 statement locked for Statements.MultiThreadWorkBound (0 defaults, 0 noncomputable constants).",
+      "step": "Gate 1 statement-only audit passed; ready to implement separable proof module.",
+      "next": "Implement Proofs/MultiThreadWorkBound.lean and run atlas.py assemble --audit.",
+      "updated": "2026-12-03T08:37:29Z",
+      "statement_check": {
+        "audit": "evidence/gate1/multithread-bound.json",
+        "package": "lean",
+        "expected": "Statements.MultiThreadWorkBound"
+      },
+      "lean": "lean/Statements/Claims.lean"
+    }
+  }
 }
