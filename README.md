@@ -1,7 +1,7 @@
 # Berth GPU Scheduling Delay Bounds — Proof Atlas
 
 [![Verify Lean claims](https://github.com/electronjoe/berth-delay-bound-proof-atlas/actions/workflows/verify-lean.yml/badge.svg)](https://github.com/electronjoe/berth-delay-bound-proof-atlas/actions/workflows/verify-lean.yml)
-[![Publish Proof Atlas](https://github.com/electronjoe/berth-delay-bound-proof-atlas/actions/workflows/github-pages.yml/badge.svg)](https://github.com/electronjoe/berth-delay-bound-proof-atlas/actions/workflows/github-pages.yml)
+[![Publish Proof Atlas](https://github.com/electronjoe/berth-delay-bound-proof-atlas/actions/workflows/pages.yml/badge.svg)](https://github.com/electronjoe/berth-delay-bound-proof-atlas/actions/workflows/pages.yml)
 
 Source-linked Lean 4 **Proof Atlas** formalizing Section 3.6 (*The delay a request can see*) of:
 
