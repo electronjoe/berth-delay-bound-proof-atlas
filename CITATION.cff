@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use this Proof Atlas formalization, please cite both the Berth paper and this repository."
+type: software
+title: "Berth GPU Scheduling Delay Bounds: Lean 4 Proof Atlas"
+version: "0.1.0"
+date-released: "2026-12-03"
+license: MIT
+repository-code: "https://github.com/electronjoe/berth-delay-bound-proof-atlas"
+url: "https://electronjoe.github.io/berth-delay-bound-proof-atlas/"
+authors:
+  - name: "Proof Atlas Contributors"
+preferred-citation:
+  type: article
+  title: "Berth: SLO-Preserving GPU Sharing Without New Preemption"
+  authors:
+    - family-names: "Khodabandehlou"
+      given-names: "Mohammadali"
+    - family-names: "Alizadeh"
+      given-names: "Mahdi"
+    - family-names: "Gao"
+      given-names: "Lei"
+    - family-names: "Annavaram"
+      given-names: "Murali"
+    - family-names: "Krishnamachari"
+      given-names: "Bhaskar"
+  year: 2026
+  identifiers:
+    - type: other
+      value: "arXiv:2611.25091v1"
+  url: "https://arxiv.org/abs/2611.25091v1"
