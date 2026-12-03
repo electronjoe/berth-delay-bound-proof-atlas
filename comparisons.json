@@ -1,0 +1,314 @@
+{
+  "claim:work-in-flight": {
+    "bindings": {
+      "paper": "68b15c65c2e92114ae916fa88f4b2d3ddef96378553d86666a15ae46967a7867",
+      "statement": "b011a657ac04255b4210f2f83cc778d3c897ea0b72bb3757261b5a22ca5c6c98",
+      "expected": "Statements.WorkInFlightBound",
+      "toolchain": "leanprover/lean4:v4.33.1",
+      "manifest": "a396645e91ecd1e939ec7ca7b4a8162d41b3ab2d548ae13f1c41ea5db07d8b60"
+    },
+    "paper_reading": "In Berth §3.6 (with mechanism details in §3.2, §3.3, and §3.8), let W >= 0 be the best-effort work on the GPU when a latency-critical request launches its first kernel at t_req (ending at t_end >= t_req), with queue budget f >= 0, maximum kernel duration k_max >= 0, and each kernel duration 0 <= d <= k_max (C1). Under feed control's queue bound, each best-effort process tracks queued work as a FIFO timestamp q, publishes q in shared memory across p processes, holds launches while q plus others' outstanding work exceeds t + f, and updates q' = max(t, q) + d upon admission (C2). The request gate is set at t_req and held through [t_req, t_end] plus a 0.5 ms grace period (C3). Under Assumption 1 (accurate duration profile and q tracking actual completion so remaining work <= max(0, q - t), C4), Assumption 2 (single launching thread per process sharing budget f across p processes, C5), monotonic work decay without admission between the last launch t_0 and t_req (C6), and Assumption 4 (only best-effort work competes with the request, C7), the manuscript concludes that W <= f + k_max at request arrival (C8) and that the request gate admits no new best-effort launches during [t_req, t_end] (C9).",
+    "lean_reading": "Statements.WorkInFlightBound (checked against pp_no_notation) quantifies over any number of processes p : Nat, real parameters f, kMax, tPrev, tReq with 0 <= f and 0 <= kMax, an initial shared-memory slot table slot : Fin p -> Real, and a list of launch events trace : List (SharedLaunch p). Assuming the initial state obeys totalSharedWork slot tPrev <= f + kMax (where totalSharedWork sums queuedWork (slot i) t = max 0 (slot i - t) across i : Fin p) and ValidSharedFeedTrace f kMax tReq tPrev slot trace holds (requiring non-decreasing launch times in [tPrev, tReq], 0 <= duration <= kMax, totalSharedWork slot launchTime <= f before each launch, and sequential updateSlot applying nextQueueEnd q ev = max ev.launchTime q + ev.duration to sl.proc), it concludes totalSharedWork (applySharedTrace slot trace) tReq <= f + kMax. Note: no --witness example was audited (witness_search skipped in quick triage mode), defaults is empty, no noncomputable constants conflict with prose, dependencies are mathlib plus standard non-third-party packages, and only standard classical axioms (Classical.choice, Quot.sound, propext) are used.",
+    "paper_refs": "manuscript/tex/sections/design.tex:33-47, 66-71, 131-133, 146-152, 165-169",
+    "lean_refs": "Statements/Claims.lean:7-19 (Statements.WorkInFlightBound); Statements/BerthModel.lean:5-9, 11-19, 21-25, 27-40, 42-61 (Launch, nextQueueEnd, queuedWork, SharedLaunch, totalSharedWork, updateSlot, applySharedTrace, ValidSharedFeedTrace)",
+    "result": "match",
+    "needs_author_confirmation": true,
+    "analysis": {
+      "summary": "Statements.WorkInFlightBound proves the manuscript's work-in-flight bound W <= f + k_max (C8) for any number of processes p sharing budget f under feed control. Under quick triage mode, this is recorded as a match requiring author confirmation for four modeling choices: treating the request gate (C3, C9) as a pre-arrival trace-horizon hypothesis sl.ev.launchTime <= tReq rather than a separate post-arrival operational conclusion, serializing multi-process admission atomically (C2, C5), explicitly assuming the initial-state invariant totalSharedWork slot tPrev <= f + kMax (C2, C6), and identifying actual GPU work directly with tracked totalSharedWork (C4, C7).",
+      "cases": [
+        {
+          "case": "Parameters and kernel duration bounds (C1)",
+          "paper": "Non-negative budget f >= 0 and longest kernel k_max >= 0, each launched kernel has duration 0 <= d <= k_max, with request arrival t_req, completion t_end >= t_req, and W >= 0.",
+          "lean": "Quantifies over p : Nat, f, kMax, tPrev, tReq : Real with 0 <= f, 0 <= kMax, and requires 0 <= sl.ev.duration <= kMax in ValidSharedFeedTrace.cons; totalSharedWork is a sum of max 0 (q - t) >= 0.",
+          "why": "Every numeric parameter and kernel duration range matches (with p = 0 also allowed, giving 0 <= f + kMax). The request end time t_end is omitted because the post-arrival request gate is modeled as a trace horizon (see C3, C9).",
+          "kind": "agrees"
+        },
+        {
+          "case": "Shared queue bound and serialized multi-process updates (C2, C5)",
+          "paper": "Under Assumption 2 (one launching thread per process, shared budget f across p processes), a launch at t is held while q plus others' outstanding work exceeds t + f, then sets q' = max(t, q) + d.",
+          "lean": "ValidSharedFeedTrace processes launches sequentially as a time-ordered List (SharedLaunch p), checking totalSharedWork slot sl.ev.launchTime <= f before each launch and atomically applying updateSlot with nextQueueEnd q ev = max ev.launchTime q + ev.duration.",
+          "why": "Faithfully captures the per-process FIFO update and cross-process shared budget, but adds an implicit serialization/atomicity assumption excluding simultaneous shared-memory read-modify-write races between processes.",
+          "kind": "added hypothesis",
+          "needs_author_confirmation": true
+        },
+        {
+          "case": "Initial-state invariant and monotonic decay without admission (C2, C6)",
+          "paper": "Implicitly assumes the GPU starts idle (or already within the feed-control invariant) and that remaining work does not grow between the last admitted launch t_0 and t_req.",
+          "lean": "Explicitly requires totalSharedWork slot tPrev <= f + kMax at tPrev <= tReq; since queuedWork q t = max 0 (q - t) is non-increasing in t, remaining work monotonically decays whenever no launch is admitted.",
+          "why": "Makes the clean-start invariant explicit (needed when trace is empty, and trivially satisfied by an idle GPU with 0 queued work) while proving monotonic decay directly from the definition of queuedWork.",
+          "kind": "added hypothesis",
+          "needs_author_confirmation": true
+        },
+        {
+          "case": "Profile accuracy, exact q tracking, and no non-best-effort competitors (C4, C7)",
+          "paper": "Assumption 1 requires the profile to predict kernel durations accurately and q to track actual completion (remaining work <= max(0, q - t)); Assumption 4 states only best-effort work competes with the request.",
+          "lean": "Defines remaining GPU work directly as totalSharedWork (applySharedTrace slot trace) tReq = sum_i max 0 (slot i - tReq), with no unprofiled kernels, no q-staleness, and no non-best-effort work.",
+          "why": "Encodes Assumptions 1 and 4 directly in the state representation; any physical execution whose actual remaining work is <= totalSharedWork inherits the same <= f + kMax bound.",
+          "kind": "chosen reading",
+          "needs_author_confirmation": true
+        },
+        {
+          "case": "Request gate modeled as pre-arrival trace horizon (C3, C9)",
+          "paper": "The request gate is set at t_req and held through [t_req, t_end] (+ 0.5 ms grace), admitting no new best-effort launches until the request ends (C9).",
+          "lean": "Models the request gate as the trace-horizon hypothesis sl.ev.launchTime <= tReq in ValidSharedFeedTrace, without modeling t_end, the 0.5 ms grace period, or a separate post-tReq conclusion.",
+          "why": "Treats the prose clause 'and the request gate admits nothing new until the request ends' as a restatement of the §3.2/§3.3 gate mechanism (consumed downstream via ValidTurnSchedule.total_work_le) rather than a derived mathematical conclusion.",
+          "kind": "chosen reading",
+          "needs_author_confirmation": true
+        },
+        {
+          "case": "Work-in-flight bound W <= f + k_max (C8)",
+          "paper": "Concludes W <= f + k_max when the request launches its first kernel at t_req.",
+          "lean": "Proves totalSharedWork (applySharedTrace slot trace) tReq <= f + kMax.",
+          "why": "Exact match on the mathematical inequality: at any admitted launch t_last <= tReq, updating one slot adds at most d <= kMax to totalSharedWork <= f, yielding <= f + kMax, which decays monotonically to tReq; on an empty trace the initial invariant decays monotonically from tPrev <= tReq.",
+          "kind": "agrees"
+        }
+      ],
+      "scope": "Establishes the exact upper bound W <= f + k_max for any p >= 0 single-threaded best-effort processes sharing budget f under serialized atomic admission, accurate profiling, and a clean initial state (<= f + k_max). Does not model concurrent shared-memory races across processes, the 0.5 ms grace period, or a post-arrival operational transition system for the request gate (which is instead encoded as the trace horizon <= tReq). No witness example was checked in quick mode.",
+      "default_assessments": {},
+      "advice": "Recommend author confirmation of the match if you agree that: (1) the request gate clause in §3.6 (C9) is an operational mechanism properly modeled as the pre-arrival trace horizon sl.ev.launchTime <= tReq, (2) sequential atomic slot updates accurately represent your shared-memory model, and (3) the initial invariant <= f + k_max captures your clean-start assumption. Otherwise report a difference requesting an explicit concurrency/gate model.",
+      "suggested_feedback": "Please confirm whether modeling the request gate as the trace-horizon condition sl.ev.launchTime <= tReq, assuming serialized atomic shared-memory slot updates across p processes, and requiring the initial invariant totalSharedWork slot tPrev <= f + kMax match the intended scope of the §3.6 work-in-flight bound, or whether you want concurrent races or an explicit post-arrival gate transition modeled."
+    }
+  },
+  "claim:request-delay": {
+    "bindings": {
+      "paper": "ba941f00276c531bf0477da7519cd783171ec9a94a3966aa9d4cdfca8ca3d79a",
+      "statement": "db2d7f813c315ea193da78b4b294da2505d0e242d636e9e16a75e76c02067db0",
+      "expected": "Statements.RequestDelayBound",
+      "toolchain": "leanprover/lean4:v4.33.1",
+      "manifest": "a396645e91ecd1e939ec7ca7b4a8162d41b3ab2d548ae13f1c41ea5db07d8b60"
+    },
+    "paper_reading": "In Berth §3.6 (with §3.2, §3.3, and §3.5), given f, k_max, W >= 0, n in N best-effort context turns (counting a turn in progress when the request arrives), best-effort time slice s >= 0 (500 us in §3.5), switch cost c_s >= 0 (about tsSwitchCost ms), per-turn best-effort work w_i >= 0, and solo/shared request times T_solo, T_shared (C1): inheriting W <= f + k_max and the request gate admitting no new launches so sum w_i <= W <= f + k_max (C2), per-turn slice limits 0 <= w_i <= s giving sum w_i <= n * s (C3), per-turn switch cost <= c_s giving total switch overhead <= n * c_s (C4), Assumption 4 that only best-effort work competes (C5), and an additive time-slicing delay model T_shared - T_solo <= sum w_i + n * c_s (C6), the manuscript concludes that T_shared - T_solo <= min(f + k_max, n * s) + n * c_s (C7) and that once f + k_max >= n * s the delay bound saturates at n * s + n * c_s independently of k_max (C8).",
+    "lean_reading": "Statements.RequestDelayBound (checked against pp_no_notation) quantifies over p : Nat, f, kMax, s, cS, tPrev, tReq : Real with 0 <= f, 0 <= kMax, 0 <= s, 0 <= cS, an initial slot table slot : Fin p -> Real, a launch trace : List (SharedLaunch p), and a turn schedule turns : List ContextTurn (with n = turns.length). Assuming totalSharedWork slot tPrev <= f + kMax, ValidSharedFeedTrace f kMax tReq tPrev slot trace, and ValidTurnSchedule s cS (totalSharedWork (applySharedTrace slot trace) tReq) turns (each turn has 0 <= beWork <= s, 0 <= switchCost <= cS, and (turns.map beWork).sum <= W at tReq), it proves two conjuncts for totalDelay turns = sum (beWork + switchCost): (1) totalDelay turns <= min (f + kMax) (n * s) + n * cS, and (2) n * s <= f + kMax -> totalDelay turns <= n * s + n * cS. Note: no --witness example was audited (witness_search skipped in quick triage mode), defaults is empty, no noncomputable constants conflict with prose, dependencies are mathlib plus standard non-third-party packages, and only standard classical axioms (Classical.choice, Quot.sound, propext) are used.",
+    "paper_refs": "manuscript/tex/sections/design.tex:33-47, 66-71, 111-126, 131-140, 146-152",
+    "lean_refs": "Statements/Claims.lean:21-41 (Statements.RequestDelayBound); Statements/BerthModel.lean:5-9, 11-19, 21-25, 27-40, 42-61, 63-85 (Launch, nextQueueEnd, queuedWork, SharedLaunch, totalSharedWork, updateSlot, applySharedTrace, ValidSharedFeedTrace, ContextTurn, ValidTurnSchedule, totalDelay)",
+    "result": "match",
+    "needs_author_confirmation": true,
+    "analysis": {
+      "summary": "Statements.RequestDelayBound proves both manuscript conclusions: the min(f + k_max, n * s) + n * c_s delay bound (C7) and its k_max-independent saturation at n * s + n * c_s when n * s <= f + k_max (C8). Under quick triage mode, this is recorded as a match requiring author confirmation because Lean abstracts the GPU time-slicer into the additive ValidTurnSchedule model (identifying T_shared - T_solo with totalDelay turns), imposes a uniform slice cap s on all n turns (including any turn already in progress at arrival), and inherits the feed-control trace assumptions from WorkInFlightBound.",
+      "cases": [
+        {
+          "case": "Parameters, turn count, and per-turn switch cost (C1, C4)",
+          "paper": "Non-negative f, k_max, W, slice s (500 us in §3.5), switch cost c_s (tsSwitchCost ms), n in N turns, and per-turn switch overhead <= c_s giving total switch cost <= n * c_s.",
+          "lean": "Quantifies symbolically over f, kMax, s, cS >= 0 and turns : List ContextTurn (n = turns.length), requiring 0 <= tau.switchCost <= cS for each tau in turns.",
+          "why": "Matches all parameters and switch-cost obligations symbolically; keeping s and cS parametric covers the paper's 500 us and tsSwitchCost values without loss of generality.",
+          "kind": "agrees"
+        },
+        {
+          "case": "Inherited feed-control work bound and request gate (C2)",
+          "paper": "Inherits W <= f + k_max from feed control and assumes the request gate admits nothing new during the request, so sum w_i <= W <= f + k_max.",
+          "lean": "Assumes totalSharedWork slot tPrev <= f + kMax, ValidSharedFeedTrace f kMax tReq tPrev slot trace, and ValidTurnSchedule.total_work_le ((turns.map beWork).sum <= W at tReq).",
+          "why": "Inherits the initial-state, serialized multi-process, and trace-horizon assumptions of WorkInFlightBound, and directly postulates that total best-effort work executed across turns does not exceed W at tReq.",
+          "kind": "added hypothesis",
+          "needs_author_confirmation": true
+        },
+        {
+          "case": "Uniform slice s across all n turns including an in-progress turn (C1, C3)",
+          "paper": "States n turns of at most slice s each (counting a turn in progress at arrival), though §3.5's slice rule sets default slice s_d = 2048 us while an engine is registered before switching to 500 us during an arrival-deadline request.",
+          "lean": "Requires 0 <= tau.beWork <= s uniformly for every turn tau in turns (including any turn already running when the request arrives).",
+          "why": "Matches the literal §3.6 formula sum w_i <= n * s, while fixing the mixed-workload edge case by assuming an in-progress turn at arrival also obeys <= s rather than s_d > s.",
+          "kind": "added hypothesis",
+          "needs_author_confirmation": true
+        },
+        {
+          "case": "Abstract additive time-slicing delay model and no other competitors (C5, C6)",
+          "paper": "Under Assumption 4 (only best-effort work competes), best-effort runs in n turns giving T_shared - T_solo <= sum w_i + n * c_s.",
+          "lean": "Defines scheduling delay directly as totalDelay turns = sum (tau.beWork + tau.switchCost) under ValidTurnSchedule, without modeling preemptive execution timelines, T_solo, T_shared, or idle-gap overlap.",
+          "why": "Abstracts the additive time-slicing inequality into the definition of totalDelay turns; any physical schedule satisfying T_shared - T_solo <= totalDelay turns inherits the bound, though the link from GPU time-slicing semantics to additive delay is assumed rather than derived.",
+          "kind": "chosen reading",
+          "needs_author_confirmation": true
+        },
+        {
+          "case": "Delay bound and k_max-independent saturation (C7, C8)",
+          "paper": "Concludes T_shared - T_solo <= min(f + k_max, n * s) + n * c_s (C7), and when f + k_max >= n * s the bound saturates at n * s + n * c_s independently of k_max (C8).",
+          "lean": "Proves totalDelay turns <= min (f + kMax) (n * s) + n * cS and (n * s <= f + kMax -> totalDelay turns <= n * s + n * cS).",
+          "why": "Both inequalities match verbatim: sum beWork <= W <= f + kMax and sum beWork <= n * s yield sum beWork <= min (f + kMax) (n * s), and adding sum switchCost <= n * cS gives both conjuncts.",
+          "kind": "agrees"
+        }
+      ],
+      "scope": "Proves both the arrival-deadline delay bound min(f + k_max, n * s) + n * c_s and its saturation at n * s + n * c_s for any symbolic s, c_s >= 0 and turn count n >= 0 within the abstract ValidTurnSchedule and ValidSharedFeedTrace models. Does not derive additive delay from a low-level preemptive GPU scheduler or model a longer s_d first turn when co-located with an iteration-deadline engine. No witness example was checked in quick mode.",
+      "default_assessments": {},
+      "advice": "Recommend author confirmation of the match if you accept the abstract additive ValidTurnSchedule formulation and the uniform per-turn slice bound s (including any turn already in progress at arrival). If you want the mixed-workload case where an in-progress turn runs up to s_d = 2048 us modeled separately, report a difference.",
+      "suggested_feedback": "Please confirm whether abstracting T_shared - T_solo as totalDelay turns under ValidTurnSchedule and assuming the uniform slice cap s applies to all n turns (including a turn already in progress at arrival, even if an engine was previously registered at s_d) match your intended §3.6 delay bound."
+    }
+  },
+  "claim:engine-step-delay": {
+    "bindings": {
+      "paper": "5e7c42f9b419b4c5b1a7eb3ce753dde814116aef0d07cc24866d7d949c1636ac",
+      "statement": "cc1550007ad1d6cfb25ee55e942afe27484a2d1ebc62c1c53a440af22495fd21",
+      "expected": "Statements.EngineStepDelayBound",
+      "toolchain": "leanprover/lean4:v4.33.1",
+      "manifest": "a396645e91ecd1e939ec7ca7b4a8162d41b3ab2d548ae13f1c41ea5db07d8b60"
+    },
+    "paper_reading": "In Berth §3.6 (with §3.2, §3.3, §3.5, and §3.8), consider an engine step starting at b with per-step deadline D, guard g (max(0.2 D, 2 ms)), predicted remaining work r (derived from observed step time T_obs), feed budget f, longest best-effort kernel k_max, switch allowance c (0.3 ms), default slice s_d (2048 us), switch cost c_s, and n in N turns (C1), with need_by = b + D - r - g (C2). The slack rule admits best-effort launches only while t + f + c < need_by alongside the queue bound q <= t + f, so once slack closes no new launches are admitted and remaining work is W <= f + k_max (C3). Under §3.5's slice rule, best-effort runs at default slice s_d with switch cost <= c_s per turn (C4), inheriting Assumptions 1-4 (C5) and the additive time-slicing delay model for post-close remaining work (C6). Provided the delay bound fits in the guard (min(f + k_max, n * s_d) + n * c_s <= g, C7a), observed step time predicts the step (r_actual <= r, C7b), and the step is feasible (b <= need_by, i.e., r + g <= D, when slack is closed at step start, C7c), the manuscript concludes that the step is delayed by at most min(f + k_max, n * s_d) + n * c_s (C8) and meets its target t_finish <= b + D (C9).",
+    "lean_reading": "Statements.EngineStepDelayBound (checked against pp_no_notation) quantifies over p : Nat, real parameters f, kMax, sD, cS, c, b, D, r, rActual, g, tPrev, tClose (with 0 <= f, 0 <= kMax, 0 <= sD, 0 <= cS), slot : Fin p -> Real, trace : List (SharedLaunch p), and turns : List ContextTurn (n = turns.length), defining needBy b D r g = b + D - r - g. Assuming totalSharedWork slot tPrev <= f + kMax, ValidSharedFeedTrace f kMax tClose tPrev slot trace, SlackAdmitted f c (needBy b D r g) trace (every launch satisfies launchTime + f + c < needBy), tClose <= needBy b D r g, and ValidTurnSchedule sD cS (totalSharedWork (applySharedTrace slot trace) tClose) turns, it proves: (1) totalDelay turns <= min (f + kMax) (n * sD) + n * cS, and (2) min (f + kMax) (n * sD) + n * cS <= g -> rActual <= r -> tClose + rActual + totalDelay turns <= b + D. Crucially, SlackAdmitted (and c) is mathematically unused in proving either conjunct because tClose <= needBy b D r g is assumed directly. Note: no --witness example was audited (witness_search skipped in quick triage mode), defaults is empty, no noncomputable constants conflict with prose, dependencies are mathlib plus standard non-third-party packages, and only standard classical axioms (Classical.choice, Quot.sound, propext) are used.",
+    "paper_refs": "manuscript/tex/sections/design.tex:33-47, 73-84, 114-117, 123-126, 140-143, 146-152, 167-168",
+    "lean_refs": "Statements/Claims.lean:43-69 (Statements.EngineStepDelayBound); Statements/BerthModel.lean:5-9, 11-19, 21-25, 27-40, 42-61, 63-96 (Launch, nextQueueEnd, queuedWork, SharedLaunch, totalSharedWork, updateSlot, applySharedTrace, ValidSharedFeedTrace, ContextTurn, ValidTurnSchedule, totalDelay, needBy, SlackAdmitted)",
+    "result": "match",
+    "needs_author_confirmation": true,
+    "analysis": {
+      "summary": "Statements.EngineStepDelayBound proves both the delay bound min(f + k_max, n * s_d) + n * c_s (C8) and the step deadline bound t_finish <= b + D (C9) under the post-slack-close reading of engine-step delay. Under quick triage mode, this is recorded as a match requiring author confirmation for three critical modeling choices: (1) interpreting C8 as post-slack-close delay from tClose (the only mathematically true reading, since cumulative delay from step start b can exceed f + k_max while slack is open), (2) assuming tClose <= needBy b D r g directly rather than deriving it from the slack rule (which renders the included SlackAdmitted hypothesis and parameter c mathematically unused in the proof), and (3) interpreting rActual <= r as remaining solo work from tClose onward within the abstract ValidTurnSchedule model.",
+      "cases": [
+        {
+          "case": "Parameters, need_by formula, and default slice s_d (C1, C2, C4)",
+          "paper": "Step start b, deadline D, guard g = max(0.2 D, 2 ms), predicted remaining work r, switch allowance c = 0.3 ms, default slice s_d = 2048 us, switch cost c_s, n turns, with need_by = b + D - r - g and per-turn limits <= s_d and <= c_s.",
+          "lean": "Defines needBy b D r g := b + D - r - g, quantifies symbolically over f, kMax, sD, cS >= 0 and c, b, D, r, rActual, g, tPrev, tClose : Real, and bounds each turn by 0 <= beWork <= sD and 0 <= switchCost <= cS.",
+          "why": "Exact match on need_by and turn limits, while generalizing concrete constants (g, c, s_d) symbolically.",
+          "kind": "agrees"
+        },
+        {
+          "case": "Post-slack-close delay reading vs. cumulative step delay (C6, C8)",
+          "paper": "Prose says 'the step is delayed by at most min(f + k_max, n * s_d) + n * c_s' without explicitly qualifying 'after slack closes', under an additive time-slicing delay model.",
+          "lean": "Models turns as the n best-effort context turns after slack-close time tClose (bounding sum beWork by W at tClose) and identifies post-close delay with totalDelay turns.",
+          "why": "Cumulative delay from step start b can exceed min(f + k_max, n * s_d) + n * c_s whenever slack is open and admits multiple best-effort batches. Committing to post-slack-close delay is the unique mathematically valid reading of C8 and preserves the deadline guarantee C9; the additive scheduler link is abstracted as in RequestDelayBound.",
+          "kind": "chosen reading",
+          "needs_author_confirmation": true
+        },
+        {
+          "case": "Explicit tClose <= need_by assumption and unused SlackAdmitted hypothesis (C3, C7c)",
+          "paper": "Slack rule admits launches only while t + f + c < need_by (plus queue bound <= f), stopping admissions once slack closes; implicitly requires feasibility b <= need_by (r + g <= D) if slack is closed at step start.",
+          "lean": "Includes SlackAdmitted f c (needBy b D r g) trace alongside ValidSharedFeedTrace ... tClose AND explicitly assumes tClose <= needBy b D r g. Because tClose is an independent variable, SlackAdmitted (and parameter c) is mathematically unused in proving either conjunct.",
+          "why": "In the paper's mechanism, slack closes at tClose = need_by - f - c (giving tClose <= need_by whenever f + c >= 0, with an extra f + c margin) or at tClose = b <= need_by if slack is already closed. Assuming tClose <= needBy directly covers both cases, but bypasses any formal role for SlackAdmitted and c in the proof.",
+          "kind": "added hypothesis",
+          "needs_author_confirmation": true
+        },
+        {
+          "case": "Inherited feed-control assumptions and remaining solo work rActual <= r (C5, C7b)",
+          "paper": "Inherits Assumptions 1-4 (C5) and assumes the observed step time predicts the step (r_actual <= r, C7b).",
+          "lean": "Inherits ValidSharedFeedTrace assumptions (initial state <= f + kMax, serialized atomic updates, exact q tracking, horizon <= tClose), assumes rActual <= r, and expresses completion time as tClose + rActual + totalDelay turns.",
+          "why": "Reading rActual as remaining solo engine work from tClose onward with rActual <= r matches both unprofiled engines (r = T_obs, §3.8, where remaining work <= total solo work <= r even if zero progress occurred before tClose) and dynamically updated profiled remaining work at tClose.",
+          "kind": "chosen reading",
+          "needs_author_confirmation": true
+        },
+        {
+          "case": "Delay bound and target deadline satisfaction t_finish <= b + D (C7a, C8, C9)",
+          "paper": "Concludes delay <= min(f + k_max, n * s_d) + n * c_s (C8) and, when that bound <= g (C7a) and r_actual <= r (C7b), the step meets its target t_finish <= b + D (C9).",
+          "lean": "Proves totalDelay turns <= min (f + kMax) (n * sD) + n * cS and (min (f + kMax) (n * sD) + n * cS <= g -> rActual <= r -> tClose + rActual + totalDelay turns <= b + D).",
+          "why": "Both conclusions match exactly: from tClose <= needBy = b + D - r - g, rActual <= r, and totalDelay turns <= g, direct addition gives tClose + rActual + totalDelay turns <= (b + D - r - g) + r + g = b + D.",
+          "kind": "agrees"
+        }
+      ],
+      "scope": "Proves both the post-slack-close delay bound and the step target deadline b + D for any slack-close time tClose <= needBy b D r g within the abstract feed-control and ValidTurnSchedule models. Notably, the included SlackAdmitted hypothesis and switch allowance c do not participate in the proof because tClose <= needBy is assumed directly; cumulative delay across the earlier open-slack interval [b, tClose] is not bounded by min(f + k_max, n * s_d) + n * c_s. No witness example was checked in quick mode.",
+      "default_assessments": {},
+      "advice": "Recommend author confirmation of the match if you agree that: (1) §3.6 bounds post-slack-close delay (rather than cumulative delay from b), and (2) assuming tClose <= needBy b D r g (with SlackAdmitted unused) is acceptable. If you want the proof to tie tClose directly to need_by - f - c using SlackAdmitted and 0 <= c (making the f + c slack margin explicit), report a difference.",
+      "suggested_feedback": "Please confirm whether the engine-step delay bound in §3.6 refers to post-slack-close delay from tClose <= need_by (matching Statements.EngineStepDelayBound), and whether leaving SlackAdmitted unused via the direct hypothesis tClose <= needBy b D r g is acceptable or if you prefer tClose defined via need_by - f - c with 0 <= c so the slack rule is actively used in the proof."
+    }
+  },
+  "claim:stale-q-bound": {
+    "bindings": {
+      "paper": "0f8cc69d6798f1f6a20abc65903aa4d923e13e01267ee7e3e07f18ab33a0c425",
+      "statement": "ded6f60f22a6db624e72660220c165dbf6c616761fdd749f60738c28ef8d8c53",
+      "expected": "Statements.StaleQOverrunBound",
+      "toolchain": "leanprover/lean4:v4.33.1",
+      "manifest": "a396645e91ecd1e939ec7ca7b4a8162d41b3ab2d548ae13f1c41ea5db07d8b60"
+    },
+    "paper_reading": "In Berth §3.6 Assumption 1 (with §3.2 and §3.8), let f, k_max >= 0, timestamps t_1, t_1', t_2 >= t_1', pre-request-1 work W_1, unexecuted remaining work W_rem in [0, W_1], newly admitted work W_new, and total work W_2 met by request 2 (C1). Starting from a non-stale state at t_1 with W_1 <= f + k_max (C2), suppose request 1 holds the GPU longer than W_1 so the wall-clock tracker q passes (q <= t_1') while W_rem <= W_1 still waits on the GPU and no best-effort device synchronization resets q (C3). Retaining an accurate kernel profile (no unknown kernels, C4), the feed-control queue bound and single-thread assumption between t_1' and t_2 so W_new <= f + k_max (C5), request-gate and sync boundaries (C6), and work conservation W_2 <= W_rem + W_new (C7), the manuscript concludes that the next request can meet up to W_2 <= 2(f + k_max) until a synchronization resets q (C8).",
+    "lean_reading": "Statements.StaleQOverrunBound (checked against pp_no_notation) quantifies over p1, p2 : Nat, real parameters f, kMax, tPrev1, t1, tEnd, t2, WRem (with 0 <= f, 0 <= kMax, 0 <= WRem), slot1 : Fin p1 -> Real, trace1 : List (SharedLaunch p1), slot2 : Fin p2 -> Real, and trace2 : List (SharedLaunch p2). Assuming totalSharedWork slot1 tPrev1 <= f + kMax, ValidSharedFeedTrace f kMax t1 tPrev1 slot1 trace1, WRem <= totalSharedWork (applySharedTrace slot1 trace1) t1, totalSharedWork slot2 tEnd = 0, and ValidSharedFeedTrace f kMax t2 tEnd slot2 trace2, it proves WRem + totalSharedWork (applySharedTrace slot2 trace2) t2 <= 2 * (f + kMax). Note: p1 and p2 are independent, t1 <= tEnd is not required, and slot2 is decoupled from slot1 (making the statement slightly more general than forcing slot2 = applySharedTrace slot1 trace1); 0 <= WRem is unused in the proof while 0 <= f and 0 <= kMax are used to obtain 0 <= f + kMax for trace2. No --witness example was audited (witness_search skipped in quick triage mode), defaults is empty, no noncomputable constants conflict with prose, dependencies are mathlib plus standard non-third-party packages, and only standard classical axioms (Classical.choice, Quot.sound, propext) are used.",
+    "paper_refs": "manuscript/tex/sections/design.tex:33-47, 66-71, 131-133, 146-148, 165-168",
+    "lean_refs": "Statements/Claims.lean:71-92 (Statements.StaleQOverrunBound); Statements/BerthModel.lean:5-9, 11-19, 21-25, 27-40, 42-61 (Launch, nextQueueEnd, queuedWork, SharedLaunch, totalSharedWork, updateSlot, applySharedTrace, ValidSharedFeedTrace)",
+    "result": "match",
+    "needs_author_confirmation": true,
+    "analysis": {
+      "summary": "Statements.StaleQOverrunBound proves the manuscript's stale-q overrun bound W_rem + W_new <= 2(f + k_max) (C8) for a single overrun cycle. Under quick triage mode, this is recorded as a match requiring author confirmation for three modeling choices: restricting to a single overrun cycle ('the next request', since k consecutive overruns without a best-effort sync can accumulate (k+1)(f + k_max)), proving the universal upper bound rather than existential attainability for 'can meet up to', and modeling the lapsed tracker and work conservation via decoupled slot2 with totalSharedWork slot2 tEnd = 0 and inherited feed-control trace assumptions.",
+      "cases": [
+        {
+          "case": "Parameters and two-phase feed-control assumptions (C1, C2, C4, C5, C6)",
+          "paper": "f, k_max >= 0, initial non-stale work W_1 <= f + k_max at t_1, retained accurate profile (C4), feed-control queue bound and single-thread assumption between t_1' and t_2 (C5), and request-gate/sync boundaries (C6).",
+          "lean": "Quantifies over p1, p2 : Nat, f, kMax >= 0, tPrev1, t1, tEnd, t2, WRem, requiring totalSharedWork slot1 tPrev1 <= f + kMax and ValidSharedFeedTrace on both pre-t1 (trace1) and [tEnd, t2] (trace2).",
+          "why": "Captures both feed-control intervals while inheriting the serialized multi-process updates, initial-state invariant, and trace-horizon assumptions from WorkInFlightBound.",
+          "kind": "added hypothesis",
+          "needs_author_confirmation": true
+        },
+        {
+          "case": "Lapsed tracker q at tEnd and work conservation (C3, C7)",
+          "paper": "Request 1 holds the GPU longer than W_1 so q passes while W_rem <= W_1 still waits without a best-effort sync resetting q (C3), and work conservation gives W_2 <= W_rem + W_new (C7).",
+          "lean": "Assumes 0 <= WRem <= totalSharedWork (applySharedTrace slot1 trace1) t1 and totalSharedWork slot2 tEnd = 0 (with decoupled slot2, independent p2, and no t1 <= tEnd requirement), bounding the sum WRem + WNew.",
+          "why": "Encodes the lapsed tracker condition (0 tracked work at tEnd) and bounds WRem + WNew directly, which upper-bounds any W_2 <= WRem + WNew. Allowing decoupled slot2 and arbitrary p2 strictly generalizes the coupled p1 = p2, slot2 = applySharedTrace slot1 trace1 case; the subsequent best-effort sync reset is not modeled.",
+          "kind": "chosen reading",
+          "needs_author_confirmation": true
+        },
+        {
+          "case": "Single overrun cycle vs. repeated overruns before best-effort sync (C3, C8)",
+          "paper": "States 'so the next request can meet up to 2(f + k_max) until a synchronization resets q', which could be misread as holding across arbitrarily many consecutive overruns before a sync.",
+          "lean": "Models exactly one overrun cycle from a clean non-stale state (trace1) followed by one post-overrun admission window (trace2) before request 2 arrives at t2.",
+          "why": "If k >= 2 consecutive requests each hold the GPU longer than remaining best-effort work without an intervening best-effort device synchronization, stale work can accumulate up to (k + 1)(f + k_max) > 2(f + k_max). The single-overrun reading ('the next request') is the unique mathematically true reading of the 2(f + k_max) bound.",
+          "kind": "chosen reading",
+          "needs_author_confirmation": true
+        },
+        {
+          "case": "Upper-bound-only reading of 'can meet up to' (C8)",
+          "paper": "Phrase 'can meet up to 2(f + k_max)' expresses an upper bound and informally suggests tightness.",
+          "lean": "Proves the universal upper bound WRem + WNew <= 2 * (f + kMax) without proving an existential attainability witness.",
+          "why": "Formalizes the safety upper bound (tightness is immediate arithmetically when WRem = WNew = f + kMax).",
+          "kind": "chosen reading",
+          "needs_author_confirmation": true
+        },
+        {
+          "case": "Stale-q overrun work bound <= 2(f + k_max) (C8)",
+          "paper": "Concludes W_2 <= 2(f + k_max) for the next request after an overrun.",
+          "lean": "Proves WRem + totalSharedWork (applySharedTrace slot2 trace2) t2 <= 2 * (f + kMax).",
+          "why": "Exact match on the mathematical inequality: trace1 yields WRem <= W1 <= f + kMax, and trace2 starting from totalSharedWork slot2 tEnd = 0 <= f + kMax (using 0 <= f, 0 <= kMax) yields WNew <= f + kMax, summing to <= 2 * (f + kMax).",
+          "kind": "agrees"
+        }
+      ],
+      "scope": "Proves W_rem + W_new <= 2(f + k_max) for a single stale-q overrun cycle (starting from a clean non-stale state before request 1, followed by request 1 letting q lapse to 0 while W_rem still waits, and fresh feed-controlled launches up to request 2). Does not apply to k >= 2 consecutive overruns without an intervening best-effort device synchronization (which can reach (k + 1)(f + k_max)), nor does it formalize the best-effort synchronization reset or existential tightness. No witness example was checked in quick mode.",
+      "default_assessments": {},
+      "advice": "Recommend author confirmation of the match if you confirm that the 2(f + k_max) remark in §3.6 applies to a single overrun cycle ('the next request') as a worst-case upper bound. Consider clarifying in the manuscript that repeated overruns without a best-effort synchronization can exceed 2(f + k_max).",
+      "suggested_feedback": "Please confirm whether the 2(f + k_max) bound in §3.6 Assumption 1 is intended as an upper bound for a single overrun cycle ('the next request') before a best-effort synchronization, as formalized in Statements.StaleQOverrunBound, rather than across multiple consecutive overruns without a best-effort sync."
+    }
+  },
+  "claim:multithread-bound": {
+    "bindings": {
+      "paper": "233905f71c66afda79068b5f88be84dcbb1125c6ac83488426a88d3d86892eab",
+      "statement": "79e3002c10824fd65cf22e93d3d3d21b57daf3d0b2e4750015bbe8e6875c4413",
+      "expected": "Statements.MultiThreadWorkBound",
+      "toolchain": "leanprover/lean4:v4.33.1",
+      "manifest": "a396645e91ecd1e939ec7ca7b4a8162d41b3ab2d548ae13f1c41ea5db07d8b60"
+    },
+    "paper_reading": "In Berth §3.6 Assumption 2 (with §3.2 and §3.8), given f, k_max >= 0 and m in N (or m >= 1) launching threads within a single best-effort process with per-thread in-flight work W_i and total work W = sum_{i=1}^m W_i (C1): because the shared budget f is tracked per launching thread within a process, each thread maintains its own FIFO tracker q_i enforcing q_i <= t + f and q_i' = max(t, q_i) + d (C2). Retaining Assumption 1 per thread (accurate profile and no per-thread or cross-thread q-staleness, so W_i <= f + k_max, C3) within the single-process scope (C4), the manuscript concludes that m threads of one process put up to sum_{i=1}^m W_i <= m(f + k_max) in flight (C5).",
+    "lean_reading": "Statements.MultiThreadWorkBound (checked against pp_no_notation) quantifies over m : Nat, f, kMax, tReq : Real with 0 <= f and 0 <= kMax, per-thread start times tPrev : Fin m -> Real, initial timestamps qInit : Fin m -> Real, and per-thread launch traces traces : Fin m -> List (SharedLaunch 1). Using SingleThreadSlot (qInit i) (a p = 1 slot table), assuming each thread i : Fin m satisfies totalSharedWork (SingleThreadSlot (qInit i)) (tPrev i) <= f + kMax and ValidSharedFeedTrace f kMax tReq (tPrev i) (SingleThreadSlot (qInit i)) (traces i), it proves (sum_{i : Fin m} totalSharedWork (applySharedTrace (SingleThreadSlot (qInit i)) (traces i)) tReq) <= (m : Real) * (f + kMax). Note: m = 0 is permitted (yielding 0 <= 0), threads are modeled as completely independent p = 1 trackers with no cross-thread coordination or cross-thread q-staleness, no --witness example was audited (witness_search skipped in quick triage mode), defaults is empty, no noncomputable constants conflict with prose, dependencies are mathlib plus standard non-third-party packages, and only standard classical axioms (Classical.choice, Quot.sound, propext) are used.",
+    "paper_refs": "manuscript/tex/sections/design.tex:33-47, 131-133, 146-150, 165-168",
+    "lean_refs": "Statements/Claims.lean:94-110 (Statements.MultiThreadWorkBound); Statements/BerthModel.lean:5-9, 11-19, 21-25, 27-40, 42-61, 98-101 (Launch, nextQueueEnd, queuedWork, SharedLaunch, totalSharedWork, updateSlot, applySharedTrace, ValidSharedFeedTrace, SingleThreadSlot)",
+    "result": "match",
+    "needs_author_confirmation": true,
+    "analysis": {
+      "summary": "Statements.MultiThreadWorkBound proves the manuscript's multi-thread per-process bound sum_{i=1}^m W_i <= m(f + k_max) (C5) by modeling m independent single-slot (p = 1) feed-control trackers. Under quick triage mode, this is recorded as a match requiring author confirmation for three modeling choices: restricting to the single-process scope (m threads of one process without co-located multi-threaded sibling processes), assuming no cross-thread q-staleness and per-thread clean initial states (<= f + k_max), and proving the universal upper bound rather than existential attainability for 'put up to'.",
+      "cases": [
+        {
+          "case": "Parameters and single-process m-thread scope (C1, C2, C4)",
+          "paper": "f, k_max >= 0 and m launching threads of one best-effort process (C1, C4), each independently tracking its own FIFO queue q_i with q_i <= t + f and q_i' = max(t, q_i) + d (C2).",
+          "lean": "Quantifies over m : Nat (including m = 0), f, kMax >= 0, tReq : Real, and per-thread (tPrev i, qInit i, traces i) using SingleThreadSlot (qInit i) (p = 1) under ValidSharedFeedTrace.",
+          "why": "Matches the manuscript's literal single-process wording ('m threads of one process') and per-thread FIFO queue bound; combining multiple multi-threaded processes sharing a GPU is outside this statement's scope.",
+          "kind": "chosen reading",
+          "needs_author_confirmation": true
+        },
+        {
+          "case": "Per-thread initial invariant, trace horizon, and absence of cross-thread q-staleness (C2, C3)",
+          "paper": "Retains Assumption 1 per thread (accurate profile and q_i tracking completion so W_i <= f + k_max), implicitly assuming no cross-thread q-staleness when m >= 2 threads share the GPU.",
+          "lean": "Assumes totalSharedWork (SingleThreadSlot (qInit i)) (tPrev i) <= f + kMax and ValidSharedFeedTrace up to tReq for each thread i, identifying each thread's actual remaining work directly with its independent FIFO tracker totalSharedWork.",
+          "why": "Explicitly encodes both the per-thread clean-start invariant and the idealized absence of cross-thread q-staleness: in hardware, m >= 2 threads launching onto the same GPU can delay one another's kernels so an individual thread's wall-clock q_i falls behind actual GPU completion (analogous to Assumption 1's stale-q mechanism).",
+          "kind": "added hypothesis",
+          "needs_author_confirmation": true
+        },
+        {
+          "case": "Upper-bound-only reading of 'put up to' (C5)",
+          "paper": "States m threads of one process 'put up to m(f + k_max) in flight', expressing an upper bound and informally suggesting attainability.",
+          "lean": "Proves the universal upper bound sum_{i : Fin m} W_i <= m * (f + kMax) without an existential attainability witness.",
+          "why": "Formalizes the safety upper bound (tightness is immediate when each of the m threads simultaneously reaches f + kMax).",
+          "kind": "chosen reading",
+          "needs_author_confirmation": true
+        },
+        {
+          "case": "Multi-thread total work bound sum W_i <= m(f + k_max) (C5)",
+          "paper": "Concludes sum_{i=1}^m W_i <= m(f + k_max).",
+          "lean": "Proves (sum i : Fin m, totalSharedWork (applySharedTrace (SingleThreadSlot (qInit i)) (traces i)) tReq) <= (m : Real) * (f + kMax).",
+          "why": "Exact match on the mathematical inequality: applying WorkInFlightBound at p = 1 to each thread i : Fin m gives W_i <= f + kMax, and summing over Fin m yields <= m * (f + kMax) (including m = 0 where 0 <= 0).",
+          "kind": "agrees"
+        }
+      ],
+      "scope": "Proves sum_{i=1}^m W_i <= m(f + k_max) for m >= 0 independent launching threads within a single best-effort process under accurate profiling, per-thread clean initial states (<= f + k_max), and no cross-thread q-staleness. Does not model cross-thread GPU queuing interference causing q_i staleness, multiple multi-threaded processes, or existential attainability. No witness example was checked in quick mode.",
+      "default_assessments": {},
+      "advice": "Recommend author confirmation of the match if you confirm that §3.6 Assumption 2's m(f + k_max) remark is scoped to a single multi-threaded process under independent per-thread trackers (ignoring cross-thread q-staleness). Otherwise report a difference to model cross-thread staleness or multi-process multi-threading.",
+      "suggested_feedback": "Please confirm whether modeling m threads of one process as m independent p = 1 FIFO trackers without cross-thread q-staleness (Statements.MultiThreadWorkBound) matches your intended scope for the m(f + k_max) bound in §3.6 Assumption 2."
+    }
+  }
+}
